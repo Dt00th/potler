@@ -10,10 +10,11 @@
 #include <math.h>
 #include <random>
 #include <array>
+#include <ctime>
 using namespace std;
 
-const int WIDTH = 800;
-const int HEIGHT = 600;
+const int WIDTH = 1200;
+const int HEIGHT = 800;
 const double FPS = 60;
 // SDL
 static SDL_Window *window = NULL;
@@ -127,6 +128,7 @@ double xangle=0.0f;double yangle=0.0f;
 double xanglev=0.0f;double yanglev=0.5f;
 double projd=0.0f; double FOV = 60.0f;
 double projscale=600.0f;
+double wallw = .5e2; double wallh = .25e2;
 // world
 vector<Object> objects;
 Point3D lightv = {.x=1,.y=0,.z=0};
@@ -272,28 +274,53 @@ void update(double deltatime) { //TODO: collision
                     .z=t.z/tlen
                 };
                 // simple test (sphere) collision
-                if(dtocent<4 && dtocent>.001 && objects[i].moveable && objects[j].moveable) {
-                    //double v1i = objects[i].v.z;
-                    //double v2i = objects[j].v.z;
+                if(dtocent<4 && dtocent>.001&&objects[i].moveable && objects[j].moveable) {
                     double v1i = objects[i].v.x*t.x+objects[i].v.y*t.y+objects[i].v.z*t.z;
                     double v2i = objects[j].v.x*t.x+objects[j].v.y*t.y+objects[j].v.z*t.z;
                     double m1 = objects[i].m; double m2 = objects[j].m;
                     double v2f = (m1*(2*v1i-v2i)+m2*v2i)/(m1+m2);
                     double v1f = v2i+v2f-v1i;
-                    //objects[i].v.z = v1f;
-                    //objects[j].v.z = v2f;
-                    objects[i].v = {
-                        .x=objects[i].v.x-v1i*t.x+v1f*t.x,
-                        .y=objects[i].v.y-v1i*t.y+v1f*t.y,
-                        .z=objects[i].v.z-v1i*t.z+v1f*t.z
-                    };
-                    objects[j].v = {
-                        .x=objects[j].v.x-v2i*t.x+v2f*t.x,
-                        .y=objects[j].v.y-v2i*t.y+v2f*t.y,
-                        .z=objects[j].v.z-v2i*t.z+v2f*t.z
-                    };
-                    cout<<"v1f: "<<v1f<<"\n";
-                    cout<<"v2f: "<<v2f<<"\n";
+                    
+                    if(objects[i].moveable && objects[j].moveable) {
+                        objects[i].v = {
+                            .x=objects[i].v.x-v1i*t.x+v1f*t.x,
+                            .y=objects[i].v.y-v1i*t.y+v1f*t.y,
+                            .z=objects[i].v.z-v1i*t.z+v1f*t.z
+                        };
+                        objects[j].v = {
+                            .x=objects[j].v.x-v2i*t.x+v2f*t.x,
+                            .y=objects[j].v.y-v2i*t.y+v2f*t.y,
+                            .z=objects[j].v.z-v2i*t.z+v2f*t.z
+                        };
+                    } else if(!objects[i].moveable && objects[j].moveable) {
+                        //v1f*=-1;
+                        //objects[j].v = {
+                        //    .x=objects[j].v.x-v2i*t.x+v1f*t.x,
+                        //    .y=objects[j].v.y-v2i*t.y+v1f*t.y,
+                        //    .z=objects[j].v.z-v2i*t.z+v1f*t.z
+                        //};
+                    } else if(!objects[j].moveable && objects[i].moveable) {
+                        //v2f*=-1;
+                        //objects[i].v = {
+                        //    .x=objects[i].v.x-v1i*t.x+v2f*t.x,
+                        //    .y=objects[i].v.y-v1i*t.y+v2f*t.y,
+                        //    .z=objects[i].v.z-v1i*t.z+v2f*t.z
+                        //};
+                    }
+                    //cout<<"collision!";
+                }
+                // test bounding collision
+                if(!objects[j].moveable) {
+                    if(predictpos.z>wallw/2 || predictpos.z<-wallw/2) {
+                        objects[i].v.z*=-1;
+                        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
+                        cout<<"z collision ";
+                    }
+                    if(predictpos.x>wallw/2 || predictpos.x<-wallw/2) {
+                        objects[i].v.x*=-1;
+                        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
+                        cout<<"x collision ";
+                    }
                 }
             }
         }
@@ -337,7 +364,7 @@ float dvsize = 20.0f;
 bool vischeck = false;
 bool drawv = false;
 bool drawmidd = false;
-bool rendernorm = true;
+bool rendernorm = false;
 bool renderedges = true;
 bool renderfaces = false;
 bool flatshading = false;
@@ -555,10 +582,27 @@ int main(int agrc, char* argv[]) {
     SDL_GetWindowSurface(window);
     SDL_UpdateWindowSurface(window);
     SDL_SetWindowRelativeMouseMode(window, true);
+    SDL_SetWindowResizable(window, true);
     //SDL_ShowCursor();
+
+    //random
+    srand(time(0));
 
     camerapos = {.x=0,.y=.5,.z=-1};
     // obj declaration
+    // walls
+    Object wall0;
+    genplane(&wall0, wallw, wallh, 0, 0);
+    wall0.moveable = false;
+    wall0.pos = {0,0,-wallw/2};
+    Object wall1 = wall0;
+    wall1.pos = {0,0,wallw/2};
+    Object wall2;
+    genplane(&wall2, wallw, wallh, 0, 3.14159265358979323846/2);
+    wall2.moveable = false;
+    wall2.pos = {wallw/2, 0, 0};
+    Object wall3 = wall2;
+    wall2.pos = {-wallw/2, 0, 0};
     // ground
     Object ground;
     genplane(&ground, 1e2, 1e2, 3.14159265358979323846/2,0);
@@ -567,20 +611,36 @@ int main(int agrc, char* argv[]) {
     Object obj1;
     readfile("assets/objects/tcube.obj",&obj1);
     obj1.m = 1;
-    obj1.pos={0,.5,4};
-    obj1.v={0,0,0};
+    obj1.pos={0,0,4};
     obj1.xanglev=0; obj1.yanglev=0;
     Object obj2;
     readfile("assets/objects/tcube.obj",&obj2);
     obj2.m = 1;
-    obj2.pos={.x=0,.y=.5,.z=0};
-    obj2.v={0,0,0};
+    obj2.pos={.x=0,.y=0,.z=0};
     obj2.xanglev=0;obj2.yanglev=-0;
     // collision test
-    obj1.v.z = -.005;
-    obj2.v.z = .005;
+    double speed = 2;
+    double theta1 = fmod(rand(),3.14159265358979323846);
+    double theta2 = fmod(rand(),3.14159265358979323846);
+    obj1.v= {
+        .x=cos(theta1)*speed,
+        .y=0,
+        .z=sin(theta1)*speed
+    };
+    obj2.v= {
+        .x=cos(theta2)*speed,
+        .y=0,
+        .z=sin(theta2)*speed
+    };
+
+    //readfile("assets/objects/tcube.obj",&wall0);
+    //readfile("assets/objects/tcube.obj",&wall1);
 
     //add object
+    objects.push_back(wall0);
+    objects.push_back(wall1);
+    objects.push_back(wall2);
+    objects.push_back(wall3);
     //objects.push_back(ground);
     objects.push_back(obj1);
     objects.push_back(obj2);
@@ -599,6 +659,7 @@ int main(int agrc, char* argv[]) {
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
             }
+            // mouse camera control
             if(event.type == SDL_EVENT_MOUSE_MOTION) {
                 float mf = 0.0008f;
                 cangy+=event.motion.xrel*mf;
