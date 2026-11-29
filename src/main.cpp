@@ -11,6 +11,7 @@
 #include <random>
 #include <array>
 #include <ctime>
+#include "math_utils.h"
 using namespace std;
 
 const int WIDTH = 1200;
@@ -22,25 +23,6 @@ static SDL_Renderer *renderer = NULL;
 // keys
 const bool *keys = SDL_GetKeyboardState(NULL);
 
-struct Point2D {
-    double x, y;
-};
-struct Point3D {
-    double x, y, z;
-};
-struct Object {
-    struct vector<Point3D> vertices;
-    vector<vector<int>> edges;
-    double m = 1;
-    Point3D pos = {0,0,0};
-    Point3D v = {0,0,0};
-    Point3D a = {0,0,0};
-    vector<Point3D> normalv;
-    vector<Point3D> midd;
-    bool moveable = true;
-    double xangle=0; double yangle=0;
-    double xanglev=0; double yanglev=0;
-};
 int readfile(string path, Object* destobj) {
     ifstream file(path);
     string text;
@@ -126,8 +108,6 @@ Point3D camerav = {.x=0,.y=0,.z=0};
 double cangx = 0.0f; double cangy = 0.0f;
 double xangle=0.0f;double yangle=0.0f;
 double xanglev=0.0f;double yanglev=0.5f;
-double projd=0.0f; double FOV = 60.0f;
-double projscale=600.0f;
 double wallw = .5e2; double wallh = .25e2;
 // world
 vector<Object> objects;
@@ -158,23 +138,6 @@ void makenormals() {
             objects[j].midd.push_back(gmidd);
         }
     }
-}
-Point3D project(Point3D p) {
-    double zoffset = p.z+projd;
-    return {x:projscale*p.x/FOV/zoffset, y:projscale*p.y/FOV/zoffset, z:zoffset};
-}
-
-vector<array<SDL_FPoint,3>> gennewt(vector<SDL_FPoint> poly) {
-    vector<array<SDL_FPoint,3>> newpolys;
-    SDL_FPoint p0 = poly[0];
-    for(int n = 1; n < poly.size()-1; n++) {
-        array<SDL_FPoint,3> newpoly;
-        newpoly[0] = p0;
-        newpoly[1] = poly[n];
-        newpoly[2] = poly[n+1];
-        newpolys.push_back(newpoly); //sdf sljkbhsgdfg sdisuiohuidsufg
-    }
-    return newpolys;
 }
 
 Point3D rotate(Point3D p, double anglex, double angley) {
@@ -224,6 +187,73 @@ void addt() {
     objects.push_back(triangle);
 }
 
+void init() {
+    objects = {};
+    //random
+    srand(time(0));
+
+    // obj declaration
+    // walls
+    wallw = .25e2; wallh = wallw/2;
+    Object wall0;
+    genplane(&wall0, wallw, wallh, 0, 0);
+    wall0.moveable = false;
+    wall0.pos = {0,0,-wallw/2};
+    Object wall1 = wall0;
+    wall1.pos = {0,0,wallw/2};
+    Object wall2;
+    genplane(&wall2, wallw, wallh, 0, 3.14159265358979323846/2);
+    wall2.moveable = false;
+    wall2.pos = {wallw/2, 0, 0};
+    Object wall3 = wall2;
+    wall2.pos = {-wallw/2, 0, 0};
+    // ground
+    Object ground;
+    genplane(&ground, 1e2, 1e2, 3.14159265358979323846/2,0);
+    ground.moveable = false;
+    ground.pos = {0,-.5,0};
+    Object obj1;
+    readfile("assets/objects/tcube.obj",&obj1);
+    obj1.m = 1;
+    obj1.pos={0,0,4};
+    obj1.xanglev=0; obj1.yanglev=0;
+    Object obj2;
+    readfile("assets/objects/tcube.obj",&obj2);
+    obj2.m = 1;
+    obj2.pos={.x=0,.y=0,.z=0};
+    obj2.xanglev=0;obj2.yanglev=-0;
+    // collision test
+    double speed = .5;
+    double theta1 = fmod(rand(),2*3.14159265358979323846);
+    double theta2 = fmod(rand(),2*3.14159265358979323846);
+    obj1.v= {
+        .x=cos(theta1)*speed,
+        .y=0,
+        .z=sin(theta1)*speed
+    };
+    obj2.v= {
+        .x=cos(theta2)*speed,
+        .y=0,
+        .z=sin(theta2)*speed
+    };
+    //obj1.v={0,0,-.25};
+    //obj2.v={0,0,.25};
+
+    //readfile("assets/objects/tcube.obj",&wall0);
+    //readfile("assets/objects/tcube.obj",&wall1);
+
+    //add object
+    objects.push_back(obj1);
+    objects.push_back(obj2);
+    //objects.push_back(ground);
+    objects.push_back(wall0);
+    objects.push_back(wall1);
+    objects.push_back(wall2);
+    objects.push_back(wall3);
+    //addt();
+    makenormals();
+}
+
 double fpscount = 60;
 void update(double deltatime) { //TODO: collision
     //fps
@@ -242,30 +272,29 @@ void update(double deltatime) { //TODO: collision
     // update objects
     for(int i = 0; i < objects.size(); i++) {
         // collide objects
-        double dtocent;
         for(int j = 0; j < objects.size();j++) { // FIXME: check if other objs will collide with objects[i]
-            Point3D predictpos = {
+            Point3D predictposi = {
             objects[i].pos.x+objects[i].v.x*deltatime,
             objects[i].pos.y+objects[i].v.y*deltatime,
             objects[i].pos.z+objects[i].v.z*deltatime
             };
+            Point3D predictposj = {
+            objects[j].pos.x+objects[j].v.x*deltatime,
+            objects[j].pos.y+objects[j].v.y*deltatime,
+            objects[j].pos.z+objects[j].v.z*deltatime
+            };
             if(j!=i) {
-                Point3D diffp = {
-                    .x=predictpos.x-objects[j].pos.x,
-                    .y=predictpos.y-objects[j].pos.y,
-                    .z=predictpos.z-objects[j].pos.z
-                };
-                dtocent = diffp.x*diffp.x+diffp.y*diffp.y+diffp.z*diffp.z;
                 // for every face
                 for(int k = 0; k < objects[j].edges.size();k++) {
 
                 }
+                // collision detection
                 // define t
                 Point3D t = {.x=0,.y=0,.z=1};
                 t = {
-                    .x=objects[i].pos.x-objects[j].pos.x,
-                    .y=objects[i].pos.y-objects[j].pos.y,
-                    .z=objects[i].pos.z-objects[j].pos.z
+                    .x=predictposi.x-predictposj.x,
+                    .y=predictposi.y-predictposj.y,
+                    .z=predictposi.z-predictposj.z
                 };
                 double tlen = sqrt(t.x*t.x+t.y*t.y+t.z*t.z);
                 t = {
@@ -273,8 +302,48 @@ void update(double deltatime) { //TODO: collision
                     .y=t.y/tlen,
                     .z=t.z/tlen
                 };
+                bool colliding = false;
+                vector<double> projvertsi;
+                for(int k = 0; k < objects[i].vertices.size(); k++) {
+                    double prodct = (predictposi.x+objects[i].vertices[k].x)*t.x+(predictposi.y+objects[i].vertices[k].y)*t.y+(predictposi.y+objects[i].vertices[k].z)*t.z;
+                    projvertsi.push_back(prodct);
+                }
+                int mini=0, maxi=0;
+                for(int k = 0; k < projvertsi.size(); k++) {
+                    if(projvertsi[k]<projvertsi[mini]) {
+                        mini = k;
+                    }
+                    if(projvertsi[k]>projvertsi[maxi]) {
+                        maxi = k;
+                    }
+                }
+                vector<double> projvertsj;
+                for(int k = 0; k < objects[j].vertices.size(); k++) {
+                    double prodct = (predictposj.x+objects[j].vertices[k].x)*t.x+(predictposj.y+objects[j].vertices[k].y)*t.y+(predictposj.y+objects[j].vertices[k].z)*t.z;
+                    projvertsj.push_back(prodct);
+                }
+                int minj=0, maxj=0;
+                for(int k = 0; k < projvertsj.size(); k++) {
+                    if(projvertsj[k]<projvertsj[minj]) {
+                        minj = k;
+                    }
+                    if(projvertsj[k]>projvertsj[maxj]) {
+                        maxj = k;
+                    }
+                }
+                if(projvertsj[maxj]>projvertsi[maxi]) {
+                    if(projvertsi[maxi]>projvertsj[minj]) {
+                        colliding=false;
+                    }
+                } 
+                else if(projvertsi[maxi]>projvertsj[maxj]) {
+                    if(projvertsj[maxj]>projvertsi[mini]) {
+                        colliding = false;
+                    }
+                }
+                //cout<<"mini: "<<mini<<", maxi: "<<maxi<<"\n";
                 // simple test (sphere) collision
-                if(dtocent<4 && dtocent>.001&&objects[i].moveable && objects[j].moveable) {
+                if(colliding) {
                     double v1i = objects[i].v.x*t.x+objects[i].v.y*t.y+objects[i].v.z*t.z;
                     double v2i = objects[j].v.x*t.x+objects[j].v.y*t.y+objects[j].v.z*t.z;
                     double m1 = objects[i].m; double m2 = objects[j].m;
@@ -294,32 +363,34 @@ void update(double deltatime) { //TODO: collision
                         };
                     } else if(!objects[i].moveable && objects[j].moveable) {
                         //v1f*=-1;
-                        //objects[j].v = {
-                        //    .x=objects[j].v.x-v2i*t.x+v1f*t.x,
-                        //    .y=objects[j].v.y-v2i*t.y+v1f*t.y,
-                        //    .z=objects[j].v.z-v2i*t.z+v1f*t.z
-                        //};
+                        cout<<"wall sofuihsf\n";
+                        objects[j].v = {
+                            .x=objects[j].v.x-v2i*t.x+v1f*t.x,
+                            .y=objects[j].v.y-v2i*t.y+v1f*t.y,
+                            .z=objects[j].v.z-v2i*t.z+v1f*t.z
+                        };
                     } else if(!objects[j].moveable && objects[i].moveable) {
                         //v2f*=-1;
-                        //objects[i].v = {
-                        //    .x=objects[i].v.x-v1i*t.x+v2f*t.x,
-                        //    .y=objects[i].v.y-v1i*t.y+v2f*t.y,
-                        //    .z=objects[i].v.z-v1i*t.z+v2f*t.z
-                        //};
+                        cout<<"wall afpdodkfd\n";
+                        objects[i].v = {
+                            .x=objects[i].v.x-v1i*t.x+v2f*t.x,
+                            .y=objects[i].v.y-v1i*t.y+v2f*t.y,
+                            .z=objects[i].v.z-v1i*t.z+v2f*t.z
+                        };
                     }
                     //cout<<"collision!";
                 }
                 // test bounding collision
                 if(!objects[j].moveable) {
-                    if(predictpos.z>wallw/2 || predictpos.z<-wallw/2) {
-                        objects[i].v.z*=-1;
-                        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
-                        cout<<"z collision ";
+                    if(predictposi.z>wallw/2 || predictposi.z<-wallw/2) {
+                        //objects[i].v.z*=-1;
+                        //objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
+                        //cout<<"z collision ";
                     }
-                    if(predictpos.x>wallw/2 || predictpos.x<-wallw/2) {
-                        objects[i].v.x*=-1;
-                        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
-                        cout<<"x collision ";
+                    if(predictposi.x>wallw/2 || predictposi.x<-wallw/2) {
+                        //objects[i].v.x*=-1;
+                        //objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
+                        //cout<<"x collision ";
                     }
                 }
             }
@@ -353,6 +424,9 @@ void update(double deltatime) { //TODO: collision
         }else if(keys[SDL_SCANCODE_LCTRL]) {
             camerapos.y+=-cameraspeed*deltatime;
         }
+        if(keys[SDL_SCANCODE_R]) {
+            init();
+        }
     } else {
         
     }
@@ -370,7 +444,7 @@ bool renderfaces = false;
 bool flatshading = false;
 bool renderlightv = false;
 bool showind = false;
-void render() {
+void render(double deltatime) {
     SDL_SetRenderDrawColor(renderer, 0,0,0,255);
     SDL_RenderClear(renderer);
 
@@ -563,6 +637,132 @@ void render() {
             }
         }
     }
+    // test for sat coll
+    Point3D predict0 = {
+        .x=objects[0].pos.x+objects[0].v.x*1/FPS,
+        .y=objects[0].pos.y+objects[0].v.y*1/FPS,
+        .z=objects[0].pos.z+objects[0].v.z*1/FPS
+    };
+    Point3D predict1 = {
+        .x=objects[1].pos.x+objects[1].v.x*1/FPS,
+        .y=objects[1].pos.y+objects[1].v.y*1/FPS,
+        .z=objects[1].pos.z+objects[1].v.z*1/FPS
+    };
+    Point3D t = {
+        .x=predict1.x-predict0.x,
+        .y=predict1.y-predict0.y,
+        .z=predict1.z-predict0.z
+    };
+    double tlen = sqrt(t.x*t.x+t.y*t.y+t.z*t.z);
+    t = {
+        .x=t.x/tlen,
+        .y=t.y/tlen,
+        .z=t.z/tlen
+    };
+    vector<double> projverts0;
+    for(int k = 0; k < objects[0].vertices.size(); k++) {
+        double prodct = (predict0.x+objects[0].vertices[k].x)*t.x+(predict0.y+objects[0].vertices[k].y)*t.y+(predict0.y+objects[0].vertices[k].z)*t.z;
+        projverts0.push_back(prodct);
+    }
+    int mini=0, maxi=0;
+    for(int k = 0; k < projverts0.size(); k++) {
+        if(projverts0[k]<projverts0[mini]) { // change
+            mini = k;
+        }
+        if(projverts0[k]>projverts0[maxi]) {
+            maxi = k;
+        }
+    }
+    vector<double> projverts1;
+    for(int k = 0; k < objects[1].vertices.size(); k++) {
+        double prodct = (predict1.x+objects[1].vertices[k].x)*t.x+(predict1.y+objects[1].vertices[k].y)*t.y+(predict1.y+objects[1].vertices[k].z)*t.z;
+        projverts1.push_back(prodct);
+    }
+    int minj=0, maxj=0;
+    for(int k = 0; k < projverts1.size(); k++) {
+        if(projverts1[k]<projverts1[minj]) { // change
+            minj = k;
+        }
+        if(projverts1[k]>projverts1[maxj]) {
+            maxj = k;
+        }
+    }
+    for(int n = 0; n < objects[0].vertices.size(); n++) {
+        double bbldrizzy = dvsize/2;
+        double bblscale = 20;
+        for(int i = 0; i < objects[0].vertices.size(); i++) {
+            double prodct0 = (objects[0].pos.x+objects[0].vertices[i].x)*t.x+(objects[0].pos.y+objects[0].vertices[i].y)*t.y+(objects[0].pos.z+objects[0].vertices[i].z)*t.z;
+            SDL_FRect rect = {
+                .x=static_cast<float>(bblscale*prodct0+WIDTH/2-bbldrizzy/2),
+                .y=static_cast<float>(HEIGHT/2-bbldrizzy/2),
+                .w=bbldrizzy,
+                .h=bbldrizzy
+            };
+            if(i==maxi) {
+                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                SDL_SetRenderDrawColor(renderer, 255, 0, 0 ,255);
+            } else if(i==mini) {
+                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+            } else {
+                SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
+            }
+            SDL_RenderFillRect(renderer,&rect);
+        }
+        Point3D center0 = {
+            .x=objects[0].pos.x-camerapos.x,
+            .y=objects[0].pos.y-camerapos.y,
+            .z=objects[0].pos.z-camerapos.z
+        };
+        double tscale = 5;
+        Point3D endt = {
+            .x=center0.x+t.x*tscale,
+            .y=center0.y+t.y*tscale,
+            .z=center0.z+t.z*tscale
+        };
+        Point3D projcenter = project(rotate(center0,cangx,cangy));
+        Point3D projendt = project(rotate(endt,cangx,cangy));
+        SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
+        SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
+    }
+    for(int n = 0; n < objects[1].vertices.size(); n++) {
+        double bbldrizzy = dvsize/2;
+        double bblscale = 20;
+        for(int i = 0; i < objects[1].vertices.size(); i++) {
+            double prodct0 = (objects[1].pos.x+objects[1].vertices[i].x)*t.x+(objects[1].pos.y+objects[1].vertices[i].y)*t.y+(objects[1].pos.z+objects[1].vertices[i].z)*t.z;
+            SDL_FRect rect = {
+                .x=static_cast<float>(bblscale*prodct0+WIDTH/2-bbldrizzy/2),
+                .y=static_cast<float>(HEIGHT/2-bbldrizzy/2),
+                .w=bbldrizzy,
+                .h=bbldrizzy
+            };
+            if(i==maxj) {
+                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                SDL_SetRenderDrawColor(renderer, 255, 0, 0 ,255);
+            } else if(i==minj) {
+                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+            } else {
+                SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
+            }
+            SDL_RenderFillRect(renderer,&rect);
+        }
+        Point3D center0 = {
+            .x=objects[1].pos.x-camerapos.x,
+            .y=objects[1].pos.y-camerapos.y,
+            .z=objects[1].pos.z-camerapos.z
+        };
+        double tscale = 5;
+        Point3D endt = {
+            .x=center0.x+t.x*tscale,
+            .y=center0.y+t.y*tscale,
+            .z=center0.z+t.z*tscale
+        };
+        Point3D projcenter = project(rotate(center0,cangx,cangy));
+        Point3D projendt = project(rotate(endt,cangx,cangy));
+        SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
+        SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
+    }
     // fps
     SDL_SetRenderDrawColor(renderer,200,200,0,255);
     SDL_RenderDebugText(renderer,WIDTH/2,10,("FPS: "+to_string(fpscount)).c_str());
@@ -573,7 +773,7 @@ void render() {
 double ltime;
 void mainloop(double deltatime) {
     update(deltatime);
-    render();
+    render(deltatime);
 }
 
 int main(int agrc, char* argv[]) {
@@ -585,67 +785,8 @@ int main(int agrc, char* argv[]) {
     SDL_SetWindowResizable(window, true);
     //SDL_ShowCursor();
 
-    //random
-    srand(time(0));
-
     camerapos = {.x=0,.y=.5,.z=-1};
-    // obj declaration
-    // walls
-    Object wall0;
-    genplane(&wall0, wallw, wallh, 0, 0);
-    wall0.moveable = false;
-    wall0.pos = {0,0,-wallw/2};
-    Object wall1 = wall0;
-    wall1.pos = {0,0,wallw/2};
-    Object wall2;
-    genplane(&wall2, wallw, wallh, 0, 3.14159265358979323846/2);
-    wall2.moveable = false;
-    wall2.pos = {wallw/2, 0, 0};
-    Object wall3 = wall2;
-    wall2.pos = {-wallw/2, 0, 0};
-    // ground
-    Object ground;
-    genplane(&ground, 1e2, 1e2, 3.14159265358979323846/2,0);
-    ground.moveable = false;
-    ground.pos = {0,-.5,0};
-    Object obj1;
-    readfile("assets/objects/tcube.obj",&obj1);
-    obj1.m = 1;
-    obj1.pos={0,0,4};
-    obj1.xanglev=0; obj1.yanglev=0;
-    Object obj2;
-    readfile("assets/objects/tcube.obj",&obj2);
-    obj2.m = 1;
-    obj2.pos={.x=0,.y=0,.z=0};
-    obj2.xanglev=0;obj2.yanglev=-0;
-    // collision test
-    double speed = 2;
-    double theta1 = fmod(rand(),3.14159265358979323846);
-    double theta2 = fmod(rand(),3.14159265358979323846);
-    obj1.v= {
-        .x=cos(theta1)*speed,
-        .y=0,
-        .z=sin(theta1)*speed
-    };
-    obj2.v= {
-        .x=cos(theta2)*speed,
-        .y=0,
-        .z=sin(theta2)*speed
-    };
-
-    //readfile("assets/objects/tcube.obj",&wall0);
-    //readfile("assets/objects/tcube.obj",&wall1);
-
-    //add object
-    objects.push_back(wall0);
-    objects.push_back(wall1);
-    objects.push_back(wall2);
-    objects.push_back(wall3);
-    //objects.push_back(ground);
-    objects.push_back(obj1);
-    objects.push_back(obj2);
-    //addt();
-    makenormals();
+    init();
     // sdl loop
     bool running=true;
     SDL_Event event;
