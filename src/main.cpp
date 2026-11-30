@@ -22,6 +22,30 @@ static SDL_Window *window = NULL;
 static SDL_Renderer *renderer = NULL;
 // keys
 const bool *keys = SDL_GetKeyboardState(NULL);
+// settings
+float dvsize = 20.0f;
+bool vischeck = false;
+bool drawv = false;
+bool drawmidd = false;
+bool rendernorm = false;
+bool renderedges = true;
+bool renderfaces = false;
+bool flatshading = false; //TODO: flatshading
+bool renderlightv = false;
+bool showind = false;
+// camera
+bool console = false;
+bool focus = true;
+Point3 camerapos = {.x=0,.y=0,.z=-5};
+double cameraspeed = 1;
+Point3 camerav = {.x=0,.y=0,.z=0};
+double cangx = 0.0f; double cangy = 0.0f;
+double xangle=0.0f;double yangle=0.0f;
+double xanglev=0.0f;double yanglev=0.5f;
+double wallw = .5e2; double wallh = .25e2;
+// world
+vector<Object> objects;
+Point3 lightv = {.x=1,.y=0,.z=0};
 
 int readfile(string path, Object* destobj) {
     ifstream file(path);
@@ -33,7 +57,7 @@ int readfile(string path, Object* destobj) {
     int i = -1;
     while(getline(file, text)) {
         string value = "";
-        Point3D vertex = {};
+        Point3 vertex = {};
         i = -1;
         for(int j = 0; j < text.size(); j++) {
             if(text[j]=='v') {
@@ -99,38 +123,23 @@ void printobject(Object object) {
     cout<<"\n"<<object.vertices.size()<<"\n";
 }
 
-// camera
-bool console = false;
-bool focus = true;
-Point3D camerapos = {.x=0,.y=0,.z=-5};
-double cameraspeed = 100;
-Point3D camerav = {.x=0,.y=0,.z=0};
-double cangx = 0.0f; double cangy = 0.0f;
-double xangle=0.0f;double yangle=0.0f;
-double xanglev=0.0f;double yanglev=0.5f;
-double wallw = .5e2; double wallh = .25e2;
-// world
-vector<Object> objects;
-Point3D lightv = {.x=1,.y=0,.z=0};
-
-
 void makenormals() {
     for(int j = 0; j< objects.size();j++) {
         for(int i = 0; i < objects[j].edges.size();i++) { // for face
-            Point3D p0 = objects[j].vertices[objects[j].edges[i][0]];
-            Point3D p1 = objects[j].vertices[objects[j].edges[i][1]];
-            Point3D p2 = objects[j].vertices[objects[j].edges[i][2]];
+            Point3 p0 = objects[j].vertices[objects[j].edges[i][0]];
+            Point3 p1 = objects[j].vertices[objects[j].edges[i][1]];
+            Point3 p2 = objects[j].vertices[objects[j].edges[i][2]];
             double rx =(p1.y-p0.y)*(p2.z-p0.z)-(p1.z-p0.z)*(p2.y-p0.y);
             double ry =-(p1.x-p0.x)*(p2.z-p0.z)+(p1.z-p0.z)*(p2.x-p0.x);
             double rz =(p1.x-p0.x)*(p2.y-p0.y)-(p1.y-p0.y)*(p2.x-p0.x);
             double len = sqrt(rx*rx+ry*ry+rz*rz);
-            Point3D normalv = {.x=rx/len, .y=ry/len, .z=rz/len};
+            Point3 normalv = {.x=rx/len, .y=ry/len, .z=rz/len};
             objects[j].normalv.push_back(normalv);
             //midd
-            Point3D v0 = objects[j].vertices[objects[j].edges[i][0]];
-            Point3D v1 = objects[j].vertices[objects[j].edges[i][1]];
-            Point3D v2 = objects[j].vertices[objects[j].edges[i][2]];
-            Point3D gmidd = {
+            Point3 v0 = objects[j].vertices[objects[j].edges[i][0]];
+            Point3 v1 = objects[j].vertices[objects[j].edges[i][1]];
+            Point3 v2 = objects[j].vertices[objects[j].edges[i][2]];
+            Point3 gmidd = {
                 .x=(v0.x+v1.x+v2.x)/3,
                 .y=(v0.y+v1.y+v2.y)/3,
                 .z=(v0.z+v1.z+v2.z)/3
@@ -138,20 +147,6 @@ void makenormals() {
             objects[j].midd.push_back(gmidd);
         }
     }
-}
-
-Point3D rotate(Point3D p, double anglex, double angley) {
-    Point3D r = {.x=0,.y=0,.z=0};
-    double cosx = cos(anglex);double sinx = sin(anglex);
-    double cosy = cos(angley);double siny = sin(angley);
-    double x1 = p.x*cosy-p.z*siny;
-    double z1 = p.x*siny+p.z*cosy;
-    r.x = x1; r.z = z1;
-
-    double y2 = p.y*cosx-z1*sinx;
-    double z2 = p.y*sinx+z1*cosx;
-    r.y = y2; r.z = z2;
-    return r;
 }
 
 void genplane(Object* destobj, double width, double height, double xang, double yang) {
@@ -238,28 +233,26 @@ void init() {
     };
     //obj1.v={0,0,-.25};
     //obj2.v={0,0,.25};
+    obj1.v = {0,0,0};
+    //obj1.yanglev = 1;
+    obj1.pos={.x=0,.y=0,.z=0};
 
     //readfile("assets/objects/tcube.obj",&wall0);
     //readfile("assets/objects/tcube.obj",&wall1);
 
     //add object
-    objects.push_back(obj1);
-    objects.push_back(obj2);
+    //objects.push_back(obj1);
+    //objects.push_back(obj2);
     //objects.push_back(ground);
-    objects.push_back(wall0);
-    objects.push_back(wall1);
-    objects.push_back(wall2);
-    objects.push_back(wall3);
-    //addt();
+    //objects.push_back(wall0);
+    //objects.push_back(wall1);
+    //objects.push_back(wall2);
+    //objects.push_back(wall3);
+    addt();
     makenormals();
 }
 
-double fpscount = 60;
 void update(double deltatime) { //TODO: collision
-    //fps
-    fpscount = 1/deltatime;
-    //cout<<fpscount<<"\n";
-    //update angle
     xangle+=xanglev*deltatime;
     yangle+=yanglev*deltatime;
     // update pos
@@ -273,12 +266,12 @@ void update(double deltatime) { //TODO: collision
     for(int i = 0; i < objects.size(); i++) {
         // collide objects
         for(int j = 0; j < objects.size();j++) { // FIXME: check if other objs will collide with objects[i]
-            Point3D predictposi = {
+            Point3 predictposi = {
             objects[i].pos.x+objects[i].v.x*deltatime,
             objects[i].pos.y+objects[i].v.y*deltatime,
             objects[i].pos.z+objects[i].v.z*deltatime
             };
-            Point3D predictposj = {
+            Point3 predictposj = {
             objects[j].pos.x+objects[j].v.x*deltatime,
             objects[j].pos.y+objects[j].v.y*deltatime,
             objects[j].pos.z+objects[j].v.z*deltatime
@@ -290,7 +283,7 @@ void update(double deltatime) { //TODO: collision
                 }
                 // collision detection
                 // define t
-                Point3D t = {.x=0,.y=0,.z=1};
+                Point3 t = {.x=0,.y=0,.z=1};
                 t = {
                     .x=predictposi.x-predictposj.x,
                     .y=predictposi.y-predictposj.y,
@@ -433,18 +426,7 @@ void update(double deltatime) { //TODO: collision
     
 }
 
-int scale = 60;
-float dvsize = 20.0f;
-bool vischeck = false;
-bool drawv = false;
-bool drawmidd = false;
-bool rendernorm = false;
-bool renderedges = true;
-bool renderfaces = false;
-bool flatshading = false;
-bool renderlightv = false;
-bool showind = false;
-void render(double deltatime) {
+void render(double deltatime) { // TODO: update to homogenous coordinates
     SDL_SetRenderDrawColor(renderer, 0,0,0,255);
     SDL_RenderClear(renderer);
 
@@ -453,38 +435,40 @@ void render(double deltatime) {
             bool isnull = false;
             int polylen = objects[i].edges[j].size();
             SDL_Vertex poly[polylen];
-            Point3D projverts[polylen];
+            Point4 projverts[polylen];
             SDL_FPoint points[polylen+1];
             // proj midd
-            Point3D gmidd = objects[i].midd[j];
+            Point3 gmidd = objects[i].midd[j];
             gmidd = rotate(gmidd, objects[i].xangle, objects[i].yangle);
-            Point3D relmidd = {
+            Point4 relmidd = {
             .x=gmidd.x+objects[i].pos.x-camerapos.x,
             .y=gmidd.y+objects[i].pos.y-camerapos.y,
-            .z=gmidd.z+objects[i].pos.z-camerapos.z
+            .z=gmidd.z+objects[i].pos.z-camerapos.z,
+            .w=1
             };
-            Point3D projmidd = project(rotate(relmidd,cangx,cangy));
+            Point4 projmidd = project4(rotate4(relmidd,cangx,cangy));
             // proj normal
-            Point3D rotnormal = rotate(objects[i].normalv[j], objects[i].xangle,objects[i].yangle);
-            Point3D normalend = {
+            Point3 rotnormal = rotate(objects[i].normalv[j], objects[i].xangle,objects[i].yangle);
+            Point4 normalend = {
                 .x=rotnormal.x+relmidd.x,
                 .y=rotnormal.y+relmidd.y,
-                .z=rotnormal.z+relmidd.z
+                .z=rotnormal.z+relmidd.z,
+                .w=1
             };
-            Point3D rellightn = { // cause?
+            Point4 rellightn = { // cause?
                 .x=objects[i].pos.x+lightv.x-camerapos.x,
                 .y=objects[i].pos.y+lightv.y-camerapos.y,
-                .z=objects[i].pos.z+lightv.z-camerapos.z
+                .z=objects[i].pos.z+lightv.z-camerapos.z,
+                .w=1
             };
-            Point3D rotlightn = rotate(rellightn, cangx, cangy);
-            Point3D rrotnormal = rotate(rotnormal, cangx, cangy);
-            vector<int> clipped;
+            Point4 rotlightn = rotate4(rellightn, cangx, cangy);
+            Point3 rrotnormal = rotate(rotnormal, cangx, cangy);
             for(int k = 0; k < polylen;k++) { // for every vertex index
-                Point3D vertex = objects[i].vertices[objects[i].edges[j][k]];
-                
+                Point3 vertex = objects[i].vertices[objects[i].edges[j][k]];
+
                 vertex = rotate(vertex, objects[i].xangle, objects[i].yangle);
                 double rx = (vertex.x+objects[i].pos.x)-camerapos.x;double ry = (vertex.y+objects[i].pos.y)-camerapos.y;double rz = (vertex.z+objects[i].pos.z)-camerapos.z;
-                projverts[k]=project(rotate({.x=rx,.y=ry,.z=rz},cangx,cangy));
+                projverts[k]=project4(rotate4({.x=rx,.y=ry,.z=rz, .w=1},cangx,cangy));
                 float x = static_cast<float>(WIDTH/2+projverts[k].x*scale);
                 float y = static_cast<float>(HEIGHT/2-projverts[k].y*scale);
                 
@@ -498,12 +482,6 @@ void render(double deltatime) {
                 poly[k].color={1.0f*op, 0.3f*op, 0.3f*op, 1.0f};
                 poly[k].tex_coord={0.0f,0.0f};
                 points[k].x = x;points[k].y = y;
-                
-                // clipping
-                if(x<0||x>WIDTH||y<0||y>HEIGHT) {
-                    clipped.push_back(k);
-                }
-                // behind camera check
                 if(projverts[k].z<=0) {
                     isnull=true;
                 } else {
@@ -519,75 +497,71 @@ void render(double deltatime) {
                     }
                 }
             }
+            //TODO: triangle clipping, handle all clipping here
+            double la = WIDTH/scale; double lb = HEIGHT/scale;
+            double cosa = f/sqrt(f*f+la*la); double sina = la/sqrt(f*f+la*la);
+            double cosb = f/sqrt(f*f+lb*lb); double sinb = lb/sqrt(f*f+lb*lb);
+            Point3 planen[4];
+            planen[0] = {
+                .x=cosa,
+                .y=0,
+                .z=sina
+            };
+            planen[1] = {
+                .x=-cosa,
+                .y=0,
+                .z=sina
+            };
+            planen[2] = {
+                .x=0,
+                .y=cosb,
+                .z=sinb
+            };
+            planen[3] = {
+                .x=0,
+                .y=-cosb,
+                .z=sinb
+            };
+            
+            vector<Point3> currenttriangle;
+            vector<vector<Point3>> newtriangles;
+            for(int k = 0; k < objects[i].vertices.size(); k++) {
+                Point3 vertex = {
+                    .x=objects[i].vertices[k].x+objects[i].pos.x,
+                    .y=objects[i].vertices[k].y+objects[i].pos.y,
+                    .z=objects[i].vertices[k].z+objects[i].pos.z
+                };
+                vertex = rotate(vertex, cangx, cangy);
+                currenttriangle.push_back(vertex);
+            }
+            for(int k = 0; k < 4; k++) {
+                newtriangles = cliptriangle(currenttriangle, planen[k]);
+            }
+            vector<vector<SDL_FPoint>> newpolys;
+            for(int k = 0; k < newtriangles.size();k++) { // FIXME: clippedtriangles to vector<vector<SDL_FPoint>>> conversion
+                vector<SDL_FPoint> newverts;
+                newpolys.push_back(newverts);
+                for(int l = 0; l < newtriangles[k].size();l++) {
+                    SDL_FPoint newvert;
+                    newpolys[l].push_back(newvert);
+                    Point4 rvert = {
+                        .x=newtriangles[k][l].x,
+                        .y=newtriangles[k][l].y,
+                        .z=newtriangles[k][l].z,
+                        .w=1,
+                    };
+                    Point4 projvert = project4(rvert);
+                    newpolys[k][l] = {
+                        .x=static_cast<float>(projvert.x),
+                        .y=static_cast<float>(projvert.y)
+                    };
+                }
+            }
             // TODO: backface culling check
             double projmiddlen = projmidd.x*projmidd.x + projmidd.y*projmidd.y + projmidd.z*projmidd.z;
             double prodct = (projmidd.x*rrotnormal.x + projmidd.y*rrotnormal.y + projmidd.z*rrotnormal.z)/projmiddlen/FOV/projscale;
             if(vischeck&&acos(prodct)<1.57079632679489661923) {
                 isnull = true;
-            }
-            // TODO: triangle clipping
-            vector<SDL_FPoint> newverts;
-            if(clipped.size()==3) {
-                isnull = true;
-            } else if(clipped.size()==1) {
-                SDL_FPoint p0 = points[clipped[0]];
-                SDL_FPoint p1 = points[(clipped[0]+1)%3];
-                SDL_FPoint p2 = points[(clipped[0]+2)%3];
-                // for 1
-                double intery1l = ((p1.y-p0.y)*(0))/(p1.x-p0.x)+p0.y-((p1.y-p0.y)/(p1.x-p0.x))*p0.x; // inter left
-                double intery1r = ((p1.y-p0.y)*(WIDTH))/(p1.x-p0.x)+p0.y-((p1.y-p0.y)/(p1.x-p0.x))*p0.x;; // inter right
-                double interx1b = ((p1.x-p0.x)*((0)-p0.y))/((p1.y-p0.y))+p0.x; // inter bottom
-                double interx1t = ((p1.x-p0.x)*((HEIGHT)-p0.y))/((p1.y-p0.y))+p0.x; // inter top
-                // for 2
-                double intery2l = ((p2.y-p0.y)*(0))/(p2.x-p0.x)+p0.y-((p2.y-p0.y)/(p2.x-p0.x))*p0.x; // inter left
-                double intery2r = ((p2.y-p0.y)*(WIDTH))/(p2.x-p0.x)+p0.y-((p2.y-p0.y)/(p2.x-p0.x))*p0.x;; // inter right
-                double interx2b = ((p2.x-p0.x)*((0)-p0.y))/((p2.y-p0.y))+p0.x; // inter bottom
-                double interx2t = ((p2.x-p0.x)*((HEIGHT)-p0.y))/((p2.y-p0.y))+p0.x; // inter top
-                SDL_FPoint newpoint;
-                double xmax1; double xmin1;
-                double ymax1; double ymin1;
-                if(p0.x>p1.x) {
-                    xmax1=p0.x;
-                    xmin1=p1.x;
-                } else {
-                    xmax1=p1.x;
-                    xmin1=p0.x;
-                }
-                if(p0.y>p1.y) {
-                    ymax1=p0.y;
-                    ymin1=p1.y;
-                } else {
-                    ymax1=p1.y;
-                    ymin1=p0.y;
-                }
-                double xmax2; double xmin2;
-                double ymax2; double ymin2;
-                if(p0.x>p2.x) {
-                    xmax2=p0.x;
-                    xmin2=p2.x;
-                } else {
-                    xmax2=p2.x;
-                    xmin2=p0.x;
-                }
-                if(p0.y>p2.y) {
-                    ymax2=p0.y;
-                    ymin2=p2.y;
-                } else {
-                    ymax2=p2.y;
-                    ymin2=p0.y;
-                }
-                if(intery1l<=ymax1&&intery1l>=ymin1) {
-                    newpoint.x = 0;
-                    newpoint.y = intery1l;
-                } else if(intery1r<=ymax1&&intery1r>=ymin1) {
-                    newpoint.x = WIDTH;
-                    newpoint.y = intery1r;
-                }
-                newverts.push_back(newpoint);
-            }
-            vector<array<SDL_FPoint, 3>> newpolys;
-            if(newverts.size()>3) {
-                newpolys = gennewt(newverts);
             }
             // render object attributes
             if(!isnull) {
@@ -603,15 +577,15 @@ void render(double deltatime) {
                     SDL_SetRenderDrawColor(renderer,255,255,255,255);
                     SDL_RenderLines(renderer, points, polylen+1);
                     // render clipped edges
-                    for(int k = 0; k < newpolys.size(); k++) {
-                        SDL_FPoint *clippedpoints = newpolys[k].data();
-                        SDL_SetRenderDrawColor(renderer,255,255,255,255);
-                        SDL_RenderLines(renderer, clippedpoints, 3);
-                    }
+                    //for(int k = 0; k < newpolys.size(); k++) {
+                    //    SDL_FPoint *clippedpoints = newpolys[k].data();
+                    //    SDL_SetRenderDrawColor(renderer,255,255,255,255);
+                    //    SDL_RenderLines(renderer, clippedpoints, 3);
+                    //}
                 }
                 // render normals
                 if(rendernorm) {
-                    Point3D projnorm = project(rotate(normalend,cangx,cangy));
+                    Point4 projnorm = project4(rotate4(normalend,cangx,cangy));
                     SDL_SetRenderDrawColor(renderer,0,0,255,255);
                     SDL_RenderLine(renderer, WIDTH/2+scale*projmidd.x, HEIGHT/2-scale*projmidd.y,WIDTH/2+scale*projnorm.x,HEIGHT/2-scale*projnorm.y);
                 }
@@ -624,148 +598,154 @@ void render(double deltatime) {
             }
             // render light vector
             if(renderlightv) {
-                Point3D projlightn = project(rotlightn);
-                Point3D center = {
+                Point4 projlightn = project4(rotlightn);
+                Point4 center = {
                     .x=objects[i].pos.x-camerapos.x,
                     .y=objects[i].pos.y-camerapos.y,
-                    .z=objects[i].pos.z-camerapos.z
+                    .z=objects[i].pos.z-camerapos.z,
+                    .w=1
                 };
-                center = rotate(center, cangx, cangy);
-                Point3D projcenter = project(center);
-                SDL_SetRenderDrawColor(renderer, 255, 200, 0, 255);
-                SDL_RenderLine(renderer, WIDTH/2+scale*projlightn.x, HEIGHT/2-scale*projlightn.y,WIDTH/2+scale*projcenter.x,HEIGHT/2-scale*projcenter.y);
+                center = rotate4(center, cangx, cangy);
+                Point4 projcenter = project4(center);
+                if(projcenter.z>=0) {
+                    SDL_SetRenderDrawColor(renderer, 255, 200, 0, 255);
+                    SDL_RenderLine(renderer, WIDTH/2+scale*projlightn.x, HEIGHT/2-scale*projlightn.y,WIDTH/2+scale*projcenter.x,HEIGHT/2-scale*projcenter.y);
+                }
             }
         }
     }
-    // test for sat coll
-    Point3D predict0 = {
-        .x=objects[0].pos.x+objects[0].v.x*1/FPS,
-        .y=objects[0].pos.y+objects[0].v.y*1/FPS,
-        .z=objects[0].pos.z+objects[0].v.z*1/FPS
-    };
-    Point3D predict1 = {
-        .x=objects[1].pos.x+objects[1].v.x*1/FPS,
-        .y=objects[1].pos.y+objects[1].v.y*1/FPS,
-        .z=objects[1].pos.z+objects[1].v.z*1/FPS
-    };
-    Point3D t = {
-        .x=predict1.x-predict0.x,
-        .y=predict1.y-predict0.y,
-        .z=predict1.z-predict0.z
-    };
-    double tlen = sqrt(t.x*t.x+t.y*t.y+t.z*t.z);
-    t = {
-        .x=t.x/tlen,
-        .y=t.y/tlen,
-        .z=t.z/tlen
-    };
-    vector<double> projverts0;
-    for(int k = 0; k < objects[0].vertices.size(); k++) {
-        double prodct = (predict0.x+objects[0].vertices[k].x)*t.x+(predict0.y+objects[0].vertices[k].y)*t.y+(predict0.y+objects[0].vertices[k].z)*t.z;
-        projverts0.push_back(prodct);
-    }
-    int mini=0, maxi=0;
-    for(int k = 0; k < projverts0.size(); k++) {
-        if(projverts0[k]<projverts0[mini]) { // change
-            mini = k;
+    // test for sat coll(draw collision)
+    if(objects.size()>1) {
+        Point3 predict0 = {
+            .x=objects[0].pos.x+objects[0].v.x*1/FPS,
+            .y=objects[0].pos.y+objects[0].v.y*1/FPS,
+            .z=objects[0].pos.z+objects[0].v.z*1/FPS
+        };
+        Point3 predict1 = {
+            .x=objects[1].pos.x+objects[1].v.x*1/FPS,
+            .y=objects[1].pos.y+objects[1].v.y*1/FPS,
+            .z=objects[1].pos.z+objects[1].v.z*1/FPS
+        };
+        Point3 t = {
+            .x=predict1.x-predict0.x,
+            .y=predict1.y-predict0.y,
+            .z=predict1.z-predict0.z
+        };
+        double tlen = sqrt(t.x*t.x+t.y*t.y+t.z*t.z);
+        t = {
+            .x=t.x/tlen,
+            .y=t.y/tlen,
+            .z=t.z/tlen
+        };
+        vector<double> projverts0;
+        for(int k = 0; k < objects[0].vertices.size(); k++) {
+            double prodct = (predict0.x+objects[0].vertices[k].x)*t.x+(predict0.y+objects[0].vertices[k].y)*t.y+(predict0.y+objects[0].vertices[k].z)*t.z;
+            projverts0.push_back(prodct);
         }
-        if(projverts0[k]>projverts0[maxi]) {
-            maxi = k;
+        int mini=0, maxi=0;
+        for(int k = 0; k < projverts0.size(); k++) {
+            if(projverts0[k]<projverts0[mini]) { // change
+                mini = k;
+            }
+            if(projverts0[k]>projverts0[maxi]) {
+                maxi = k;
+            }
         }
-    }
-    vector<double> projverts1;
-    for(int k = 0; k < objects[1].vertices.size(); k++) {
-        double prodct = (predict1.x+objects[1].vertices[k].x)*t.x+(predict1.y+objects[1].vertices[k].y)*t.y+(predict1.y+objects[1].vertices[k].z)*t.z;
-        projverts1.push_back(prodct);
-    }
-    int minj=0, maxj=0;
-    for(int k = 0; k < projverts1.size(); k++) {
-        if(projverts1[k]<projverts1[minj]) { // change
-            minj = k;
+        vector<double> projverts1;
+        for(int k = 0; k < objects[1].vertices.size(); k++) {
+            double prodct = (predict1.x+objects[1].vertices[k].x)*t.x+(predict1.y+objects[1].vertices[k].y)*t.y+(predict1.y+objects[1].vertices[k].z)*t.z;
+            projverts1.push_back(prodct);
         }
-        if(projverts1[k]>projverts1[maxj]) {
-            maxj = k;
+        int minj=0, maxj=0;
+        for(int k = 0; k < projverts1.size(); k++) {
+            if(projverts1[k]<projverts1[minj]) { // change
+                minj = k;
+            }
+            if(projverts1[k]>projverts1[maxj]) {
+                maxj = k;
+            }
         }
-    }
-    for(int n = 0; n < objects[0].vertices.size(); n++) {
-        double bbldrizzy = dvsize/2;
-        double bblscale = 20;
-        for(int i = 0; i < objects[0].vertices.size(); i++) {
-            double prodct0 = (objects[0].pos.x+objects[0].vertices[i].x)*t.x+(objects[0].pos.y+objects[0].vertices[i].y)*t.y+(objects[0].pos.z+objects[0].vertices[i].z)*t.z;
-            SDL_FRect rect = {
-                .x=static_cast<float>(bblscale*prodct0+WIDTH/2-bbldrizzy/2),
-                .y=static_cast<float>(HEIGHT/2-bbldrizzy/2),
-                .w=bbldrizzy,
-                .h=bbldrizzy
+        for(int n = 0; n < objects[0].vertices.size(); n++) {
+            double bbldrizzy = dvsize/2;
+            double bblscale = 20;
+            for(int i = 0; i < objects[0].vertices.size(); i++) {
+                double prodct0 = (objects[0].pos.x+objects[0].vertices[i].x)*t.x+(objects[0].pos.y+objects[0].vertices[i].y)*t.y+(objects[0].pos.z+objects[0].vertices[i].z)*t.z;
+                SDL_FRect rect = {
+                    .x=static_cast<float>(bblscale*prodct0+WIDTH/2-bbldrizzy/2),
+                    .y=static_cast<float>(HEIGHT/2-bbldrizzy/2),
+                    .w=static_cast<float>(bbldrizzy),
+                    .h=static_cast<float>(bbldrizzy)
+                };
+                if(i==maxi) {
+                    rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                    SDL_SetRenderDrawColor(renderer, 255, 0, 0 ,255);
+                } else if(i==mini) {
+                    rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                    SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+                } else {
+                    SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
+                }
+                //SDL_RenderFillRect(renderer,&rect);
+            }
+            Point3 center0 = {
+                .x=objects[0].pos.x-camerapos.x,
+                .y=objects[0].pos.y-camerapos.y,
+                .z=objects[0].pos.z-camerapos.z
             };
-            if(i==maxi) {
-                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
-                SDL_SetRenderDrawColor(renderer, 255, 0, 0 ,255);
-            } else if(i==mini) {
-                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
-                SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
-            } else {
-                SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
-            }
-            SDL_RenderFillRect(renderer,&rect);
-        }
-        Point3D center0 = {
-            .x=objects[0].pos.x-camerapos.x,
-            .y=objects[0].pos.y-camerapos.y,
-            .z=objects[0].pos.z-camerapos.z
-        };
-        double tscale = 5;
-        Point3D endt = {
-            .x=center0.x+t.x*tscale,
-            .y=center0.y+t.y*tscale,
-            .z=center0.z+t.z*tscale
-        };
-        Point3D projcenter = project(rotate(center0,cangx,cangy));
-        Point3D projendt = project(rotate(endt,cangx,cangy));
-        SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
-        SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
-    }
-    for(int n = 0; n < objects[1].vertices.size(); n++) {
-        double bbldrizzy = dvsize/2;
-        double bblscale = 20;
-        for(int i = 0; i < objects[1].vertices.size(); i++) {
-            double prodct0 = (objects[1].pos.x+objects[1].vertices[i].x)*t.x+(objects[1].pos.y+objects[1].vertices[i].y)*t.y+(objects[1].pos.z+objects[1].vertices[i].z)*t.z;
-            SDL_FRect rect = {
-                .x=static_cast<float>(bblscale*prodct0+WIDTH/2-bbldrizzy/2),
-                .y=static_cast<float>(HEIGHT/2-bbldrizzy/2),
-                .w=bbldrizzy,
-                .h=bbldrizzy
+            double tscale = 5;
+            Point3 endt = {
+                .x=center0.x+t.x*tscale,
+                .y=center0.y+t.y*tscale,
+                .z=center0.z+t.z*tscale
             };
-            if(i==maxj) {
-                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
-                SDL_SetRenderDrawColor(renderer, 255, 0, 0 ,255);
-            } else if(i==minj) {
-                rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
-                SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
-            } else {
-                SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
-            }
-            SDL_RenderFillRect(renderer,&rect);
+            Point3 projcenter = project(rotate(center0,cangx,cangy));
+            Point3 projendt = project(rotate(endt,cangx,cangy));
+            SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
+            //SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
         }
-        Point3D center0 = {
-            .x=objects[1].pos.x-camerapos.x,
-            .y=objects[1].pos.y-camerapos.y,
-            .z=objects[1].pos.z-camerapos.z
-        };
-        double tscale = 5;
-        Point3D endt = {
-            .x=center0.x+t.x*tscale,
-            .y=center0.y+t.y*tscale,
-            .z=center0.z+t.z*tscale
-        };
-        Point3D projcenter = project(rotate(center0,cangx,cangy));
-        Point3D projendt = project(rotate(endt,cangx,cangy));
-        SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
-        SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
+        for(int n = 0; n < objects[1].vertices.size(); n++) {
+            double bbldrizzy = dvsize/2;
+            double bblscale = 20;
+            for(int i = 0; i < objects[1].vertices.size(); i++) {
+                double prodct0 = (objects[1].pos.x+objects[1].vertices[i].x)*t.x+(objects[1].pos.y+objects[1].vertices[i].y)*t.y+(objects[1].pos.z+objects[1].vertices[i].z)*t.z;
+                SDL_FRect rect = {
+                    .x=static_cast<float>(bblscale*prodct0+WIDTH/2-bbldrizzy/2),
+                    .y=static_cast<float>(HEIGHT/2-bbldrizzy/2),
+                    .w=static_cast<float>(bbldrizzy),
+                    .h=static_cast<float>(bbldrizzy)
+                };
+                if(i==maxj) {
+                    rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                    SDL_SetRenderDrawColor(renderer, 255, 0, 0 ,255);
+                } else if(i==minj) {
+                    rect.y=static_cast<float>(HEIGHT/2-bbldrizzy*3/2),
+                    SDL_SetRenderDrawColor(renderer, 0, 255, 0, 255);
+                } else {
+                    SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
+                }
+                //SDL_RenderFillRect(renderer,&rect);
+            }
+            Point3 center0 = {
+                .x=objects[1].pos.x-camerapos.x,
+                .y=objects[1].pos.y-camerapos.y,
+                .z=objects[1].pos.z-camerapos.z
+            };
+            double tscale = 5;
+            Point3 endt = {
+                .x=center0.x+t.x*tscale,
+                .y=center0.y+t.y*tscale,
+                .z=center0.z+t.z*tscale
+            };
+            Point3 projcenter = project(rotate(center0,cangx,cangy));
+            Point3 projendt = project(rotate(endt,cangx,cangy));
+            SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
+            //SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
+        }
     }
+    
     // fps
     SDL_SetRenderDrawColor(renderer,200,200,0,255);
-    SDL_RenderDebugText(renderer,WIDTH/2,10,("FPS: "+to_string(fpscount)).c_str());
+    SDL_RenderDebugText(renderer,WIDTH/2,10,("FPS: "+to_string(1/deltatime)).c_str());
 
     SDL_RenderPresent(renderer);
 }
