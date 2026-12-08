@@ -231,18 +231,16 @@ void init() {
         .y=0,
         .z=sin(theta2)*speed
     };
-    //obj1.v={0,0,-.25};
-    //obj2.v={0,0,.25};
-    obj1.v = {0,0,0};
+    obj1.v={0,0,-.25};
+    obj2.v={0,0,.25};
+    //obj1.v = {0,0,0};
     //obj1.yanglev = 1;
-    obj1.pos={.x=0,.y=0,.z=0};
+    //obj1.pos={.x=0,.y=0,.z=0};
+    obj1.v={0,0,0};obj2.v={0,0,0};
 
-    //readfile("assets/objects/tcube.obj",&wall0);
-    //readfile("assets/objects/tcube.obj",&wall1);
-
-    //add object
+    // add objects
     objects.push_back(obj1);
-    //objects.push_back(obj2);
+    objects.push_back(obj2);
     //objects.push_back(ground);
     objects.push_back(wall0);
     objects.push_back(wall1);
@@ -395,8 +393,9 @@ void update(double deltatime) { //TODO: collision
         objects[i].yangle+=objects[i].yanglev*deltatime;
     }
 
-    // move camera
+    // user control
     if(!console) {
+        // camera movement
         if(keys[SDL_SCANCODE_SLASH]) {
             console=true;
         }
@@ -417,8 +416,21 @@ void update(double deltatime) { //TODO: collision
         }else if(keys[SDL_SCANCODE_LCTRL]) {
             camerapos.y+=-cameraspeed*deltatime;
         }
+        // reset scene
         if(keys[SDL_SCANCODE_R]) {
             init();
+        }
+
+        // object dragging
+        if(keys[SDL_SCANCODE_C]) {
+            Point3 relp = {.x=0, .y=0, .z=5};
+            Point3 pf = relp;
+            pf = rotate(pf, -cangx, 0); // reverse rotation transformation
+            pf = rotate(pf, 0, -cangy);
+            pf.x += camerapos.x;
+            pf.y += camerapos.y;
+            pf.z += camerapos.z;
+            objects[0].pos = pf;
         }
     } else {
         
@@ -563,7 +575,7 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
                 } else {
                     SDL_SetRenderDrawColor(renderer, 100, 100, 200, 255);
                 }
-                //SDL_RenderFillRect(renderer,&rect);
+                SDL_RenderFillRect(renderer,&rect);
             }
             Point3 center0 = {
                 .x=objects[0].pos.x-camerapos.x,
@@ -579,7 +591,7 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
             Point3 projcenter = project(rotate(center0,cangx,cangy));
             Point3 projendt = project(rotate(endt,cangx,cangy));
             SDL_SetRenderDrawColor(renderer, 100, 200, 100, 255);
-            //SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
+            SDL_RenderLine(renderer, WIDTH/2+scale*projcenter.x, HEIGHT/2-scale*projcenter.y, WIDTH/2+scale*projendt.x, HEIGHT/2-scale*projendt.y);
         }
         for(int n = 0; n < objects[1].vertices.size(); n++) {
             double bbldrizzy = dvsize/2;
@@ -636,7 +648,7 @@ void mainloop(double deltatime) {
 
 int main(int agrc, char* argv[]) {
     SDL_Init(SDL_INIT_VIDEO);
-    SDL_CreateWindowAndRenderer("Title",WIDTH,HEIGHT,0,&window,&renderer);
+    SDL_CreateWindowAndRenderer("potler",WIDTH,HEIGHT,0,&window,&renderer);
     SDL_GetWindowSurface(window);
     SDL_UpdateWindowSurface(window);
     SDL_SetWindowRelativeMouseMode(window, true);
@@ -644,12 +656,11 @@ int main(int agrc, char* argv[]) {
     //SDL_ShowCursor();
 
     camerapos = {.x=0,.y=.5,.z=-1};
-    init();
+    init(); // TODO: scene reading
     // sdl loop
     bool running=true;
     SDL_Event event;
     ltime = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now().time_since_epoch()).count();
-    //std::cout<<ltime<<"\n";
     while (running) {
         while (SDL_PollEvent(&event)) {
             if(SDL_GetKeyboardState(NULL)[SDL_SCANCODE_Q]==true) {
@@ -664,15 +675,19 @@ int main(int agrc, char* argv[]) {
                 cangy+=event.motion.xrel*mf;
                 cangx+=-event.motion.yrel*mf;
             }
+            if(event.type == SDL_EVENT_MOUSE_WHEEL) { // speed control
+                double mf = 10;
+                if(cameraspeed+event.wheel.y*mf>1) {
+                    cameraspeed+=event.wheel.y*mf;
+                }
+            }
         }
         auto now = chrono::steady_clock::now();
         double ctime = chrono::duration_cast<chrono::nanoseconds>(now.time_since_epoch()).count();
-        //cout<<abs(ctime-ltime)<<"\n";
         if((abs(ctime-ltime)/1000000000)>=1/FPS) {
             mainloop((abs(ctime-ltime))/1000000000);
             ltime = ctime;
         }
-        //cout<<abs(ltime-ctime)/1000000000<<"\n";
     }
     SDL_DestroyWindow(window);
     SDL_Quit();

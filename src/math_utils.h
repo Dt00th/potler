@@ -150,7 +150,7 @@ vector<vector<Point3>> cliptriangle(vector<Point3> p, Point3 planenormal) {
 
 vector<vector<Point3>> cliptrianglesagaisntplane(vector<vector<Point3>> triangles, Point3 planenormal) { // TODO: Update to SDL_FPoint and maybe to Point4
     vector<vector<Point3>> clippedtriangles = {};
-    for(int n = 0; n < triangles.size(); n++) {
+    for(int n = 0; n < triangles.size(); n++) { // TODO: triangle discard optimization
         vector<vector<Point3>> newclippedtriangles = cliptriangle(triangles[n], planenormal);
         for(int i = 0; i < newclippedtriangles.size(); i++) {
             clippedtriangles.push_back(newclippedtriangles[i]);
