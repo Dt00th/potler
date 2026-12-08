@@ -7,7 +7,7 @@ using namespace std;
 int scale = 60; // 60
 double projd=0.0f; double FOV = 60.0f;
 double projscale=600.0f;
-double f = 10;
+double f = 1;
 struct Point2D {
     double x, y;
 };
@@ -80,106 +80,101 @@ vector<array<SDL_FPoint,3>> gennewt(vector<SDL_FPoint> poly) {
     }
     return newpolys;
 }
-
-Point3** cliptriangleagaisntplane(Point3** triangle, Point3* n) {
-
+vector<vector<Point3>> gennewt(vector<Point3> poly) {
+    vector<vector<Point3>> newpolys;
+    Point3 p0 = poly[0];
+    for(int n = 1; n < poly.size()-1; n++) {
+        vector<Point3> newpoly;
+        newpoly[0] = p0;
+        newpoly[1] = poly[n];
+        newpoly[2] = poly[n+1];
+        newpolys.push_back(newpoly); //sdf sljkbhsgdfg sdisuiohuidsufg
+    }
+    return newpolys;
 }
 
-vector<vector<Point3>> cliptriangle(vector<Point3> triangle, Point3 n) { // optimize
-    Point3 A = triangle[0]; Point3 B = triangle[1]; Point3 C = triangle[2];
-    double dA = n.x*A.x+n.y*A.y+n.z*A.z;double dB = n.x*B.x+n.y*B.y+n.z*B.z;double dC = n.x*C.x+n.y*C.y+n.z*C.z;
-    if(dA>0&&dB>0&&dC>0) {
-        return {triangle};
-    } else if(dA<=0&&dB<=0&&dC<=0) {
-        return {};
-    } else if(dA>0&&dB<=0&&dC<=0) { // A is inside
-        Point3 AB = {
-            .x=B.x-A.x,
-            .y=B.y-A.y,
-            .z=B.z-A.z
-        };
-        double t0 = -dA/(n.x*AB.x+n.y*AB.y+n.z*AB.z);
-        Point3 Q0 = {
-            .x=A.x+t0*AB.x,
-            .y=A.y+t0*AB.y,
-            .z=A.z+t0*AB.z
-        };
-        Point3 AC = {
-            .x=B.x-A.x,
-            .y=B.y-A.y,
-            .z=B.z-A.z
-        };
-        double t1 = -dA/(n.x*AC.x+n.y*AC.y+n.z*AC.z);
-        Point3 Q1 = {
-            .x=A.x+t1*AC.x,
-            .y=A.y+t1*AC.y,
-            .z=A.z+t1*AC.z
-        };
-        vector<Point3> newtriangle = {
-            A,
-            Q0,
-            Q1
-        };
-        return {newtriangle};
-    } else if(dA<=0&&dB>0&&dC<=0) { // B is inside
-        Point3 BC = {
-            .x=B.x-C.x,
-            .y=B.y-C.y,
-            .z=B.z-C.z
-        };
-        double t0 = -dB/(n.x*BC.x+n.y*BC.y+n.z*BC.z);
-        Point3 Q0 = {
-            .x=B.x+t0*BC.x,
-            .y=B.y+t0*BC.y,
-            .z=B.z+t0*BC.z
-        };
-        Point3 BA = {
-            .x=A.x-B.x,
-            .y=A.y-B.y,
-            .z=A.z-B.z
-        };
-        double t1 = -dB/(n.x*BA.x+n.y*BA.y+n.z*BA.z);
-        Point3 Q1 = {
-            .x=B.x+t1*BA.x,
-            .y=B.y+t1*BA.y,
-            .z=B.z+t1*BA.z
-        };
-        vector<Point3> newtriangle = {
-            B,
-            Q0,
-            Q1
-        };
-        return {newtriangle};
-    } else if(dA<=0&&dB>0&&dC<=0) { // C is inside
-        Point3 CA = {
-            .x=A.x-C.x,
-            .y=A.y-C.y,
-            .z=A.z-C.z
-        };
-        double t0 = -dB/(n.x*CA.x+n.y*CA.y+n.z*CA.z);
-        Point3 Q0 = {
-            .x=C.x+t0*CA.x,
-            .y=C.y+t0*CA.y,
-            .z=C.z+t0*CA.z
-        };
-        Point3 CB = {
-            .x=B.x-C.x,
-            .y=B.y-C.y,
-            .z=B.z-C.z
-        };
-        double t1 = -dB/(n.x*CB.x+n.y*CB.y+n.z*CB.z);
-        Point3 Q1 = {
-            .x=C.x+t1*CB.x,
-            .y=C.y+t1*CB.y,
-            .z=C.z+t1*CB.z
-        };
-        vector<Point3> newtriangle = {
-            C,
-            Q0,
-            Q1
-        };
-        return {newtriangle};
-    } else {
-        return {triangle};
+Point3 intersection(Point3 p0, Point3 p1, Point3 planenormal) {
+    Point3 delta = {
+        .x=p1.x-p0.x,
+        .y=p1.y-p0.y,
+        .z=p1.z-p0.z
+    };
+    double t = -(planenormal.x*p0.x+planenormal.y*p0.y+planenormal.z*p0.z)/(planenormal.x*delta.x+planenormal.y*delta.y+planenormal.z*delta.z);
+    Point3 Q = {
+        .x=p0.x+t*delta.x,
+        .y=p0.y+t*delta.y,
+        .z=p0.z+t*delta.z
+    };
+    return Q;
+}
+
+double signedd(Point3 p, Point3 planenormal) {
+    return p.x*planenormal.x+p.y*planenormal.y+p.z*planenormal.z;
+}
+
+vector<vector<Point3>> cliptriangle(vector<Point3> p, Point3 planenormal) {
+    double d[3];
+    d[0] = signedd(p[0], planenormal);
+    d[1] = signedd(p[1], planenormal);
+    d[2] = signedd(p[2], planenormal);
+    vector<int> dout;
+    vector<int> din;
+    for(int n = 0; n < 3; n++) {
+        d[n] = signedd(p[n], planenormal);
+        if(d[n]>=0) {
+            din.push_back(n);
+        } else {
+            dout.push_back(n);
+        }
     }
+    if(dout.size()==0) { // all are in
+        return {{p[0],p[1],p[2]}};
+    } else if(dout.size()==3) { // all are out
+        return {};
+    } else if(dout.size()==2) { // only one is in
+        Point3 A = p[din[0]];
+        Point3 B = p[dout[0]];
+        Point3 C = p[dout[1]];
+        Point3 Bf = intersection(A, B, planenormal);
+        Point3 Cf = intersection(A, C, planenormal);
+        return {{A, Bf, Cf}};
+    } else { // only one is out
+        Point3 C = p[dout[0]];
+        Point3 A = p[din[0]];
+        Point3 B = p[din[1]];
+        Point3 Af = intersection(C, A, planenormal);
+        Point3 Bf = intersection(C, B, planenormal);
+        return {{A, B, Af}, {Af, B, Bf}};
+    }
+}
+
+vector<vector<Point3>> cliptrianglesagaisntplane(vector<vector<Point3>> triangles, Point3 planenormal) { // TODO: Update to SDL_FPoint and maybe to Point4
+    vector<vector<Point3>> clippedtriangles = {};
+    for(int n = 0; n < triangles.size(); n++) {
+        vector<vector<Point3>> newclippedtriangles = cliptriangle(triangles[n], planenormal);
+        for(int i = 0; i < newclippedtriangles.size(); i++) {
+            clippedtriangles.push_back(newclippedtriangles[i]);
+        }
+    }
+    return clippedtriangles;
+}
+
+vector<vector<Point3>> clipobjectagainstplane(Object object, Point3 camerapos, double cangx, double cangy, Point3 planenormal) {
+    vector<vector<Point3>> triangles;
+    for(int n = 0; n < object.edges.size(); n++) { // for polygon
+        vector<Point3> triangle;
+        for(int i = 0; i < object.edges[n].size();i++) { // for vertex
+            int vertind = object.edges[n][i];
+            Point3 vertex = {
+                .x=object.pos.x+object.vertices[vertind].x-camerapos.x,
+                .y=object.pos.y+object.vertices[vertind].y-camerapos.y,
+                .z=object.pos.z+object.vertices[vertind].z-camerapos.z
+            };
+            vertex = rotate(vertex, cangx, cangy);
+            triangle.emplace_back(vertex);
+        }
+        auto trianglesnew = cliptrianglesagaisntplane({triangle}, planenormal);
+        triangles.insert(triangles.end(), triangles.begin(), triangles.end());
+    }
+    return triangles;
 }
