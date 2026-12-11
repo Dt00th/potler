@@ -366,6 +366,13 @@ void update(double deltatime) {
                         rrn = rn;
                     }
                 }
+                rrn = {
+                    .x=objects[n].pos.x-objects[i].pos.x,
+                    .y=objects[n].pos.y-objects[i].pos.y,
+                    .z=objects[n].pos.z-objects[i].pos.z
+                };
+                double rrnlen = sqrt(rrn.x*rrn.x+rrn.y*rrn.y+rrn.z*rrn.z);
+                rrn.x/=rrnlen;rrn.y/=rrnlen;rrn.z/=rrnlen;
                 // collision resolution
                 if(collision) {
                     cout<<"collison ";
@@ -375,12 +382,12 @@ void update(double deltatime) {
                     double vnf = vii+vif - vni;
                     objects[i].v = {
                         .x=rrn.x*vif,
-                        .y=rrn.y+vif,
+                        .y=rrn.y*vif,
                         .z=rrn.z*vif
                     };
                     objects[n].v = {
                         .x=rrn.x*vnf,
-                        .y=rrn.y+vnf,
+                        .y=rrn.y*vnf,
                         .z=rrn.z*vnf
                     };
                 }
