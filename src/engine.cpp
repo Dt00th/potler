@@ -9,10 +9,12 @@
 #include <array>
 #include <ctime>
 #include <numbers>
+#include "cold.h"
+#include "engine.h"
 using namespace std;
 
-// engine mode
-bool console = false;
+// mode
+string terminaltext = "";
 // settings
 float dvsize = 160.0f;
 // visibility settings
@@ -125,16 +127,19 @@ void init() {
     readfile("assets/objects/tcube.obj",&obj1);
     obj1.m = 1;
     obj1.pos={0,0,4};
+    obj1.xangle = 0; obj1.yangle = 0;
     obj1.xanglev=0; obj1.yanglev=0;
     Object obj2;
     readfile("assets/objects/tcube.obj",&obj2);
     obj2.m = 1;
     obj2.pos={.x=0,.y=0,.z=0};
+    obj2.xangle = 0; obj2.yangle = 0;
     obj2.xanglev=0;obj2.yanglev=-0;
     // collision test
-    double speed = .5;
-    double theta1 = fmod(rand(),2*3.14159265358979323846);
-    double theta2 = fmod(rand(),2*3.14159265358979323846);
+    double speed = 2;
+    double shootangleamp = 3.14159265358979323846/2;
+    double theta1 = -fmod(rand(),shootangleamp);
+    double theta2 = fmod(rand(),shootangleamp);
     obj1.v= {
         .x=cos(theta1)*speed,
         .y=0,
@@ -145,93 +150,118 @@ void init() {
         .y=0,
         .z=sin(theta2)*speed
     };
-    obj1.v={0,0,-.25};
-    obj2.v={0,0,.25};
+    //speed = 1;
+    //obj1.v={0,0,-speed};
+    //obj2.v={0,0,speed};
     //obj1.v = {0,0,0};
-    obj1.yanglev = 1;
+    //obj1.yanglev = 1;
     //obj1.pos={.x=0,.y=0,.z=0};
-    obj1.v={0,0,0};obj2.v={0,0,0};
+    //obj1.v={0,0,0};obj2.v={0,0,0};
+    //obj1.xangle=std::numbers::pi/3;
 
     // add objects
     objects.push_back(obj1);
     objects.push_back(obj2);
     //objects.push_back(ground);
-    objects.push_back(wall0);
-    objects.push_back(wall1);
-    objects.push_back(wall2);
-    objects.push_back(wall3);
+    //objects.push_back(wall0);
+    //objects.push_back(wall1);
+    //objects.push_back(wall2);
+    //objects.push_back(wall3);
     //addt();
     makenormals();
 }
 
 void start() {
-    camerapos = {.x=0,.y=.5,.z=-1};
+    camerapos = {.x=0,.y=.5,.z=-3};
     init();
 }
 
-void handlemov(double deltatime) {
-    if(keys[SDL_SCANCODE_SLASH]) {
-        console=true;
-    }
-    if(keys[SDL_SCANCODE_W]) {
-        camerapos.x+=cameraspeed*deltatime*sin(cangy);
-        camerapos.z+=cameraspeed*deltatime*cos(cangy);
-    }if(keys[SDL_SCANCODE_A]) {
-        camerapos.x+=-cameraspeed*deltatime*cos(cangy);
-        camerapos.z+=cameraspeed*deltatime*sin(cangy);
-    }if(keys[SDL_SCANCODE_S]) {
-        camerapos.x+=-cameraspeed*deltatime*sin(cangy);
-        camerapos.z+=-cameraspeed*deltatime*cos(cangy);
-    }if(keys[SDL_SCANCODE_D]) {
-        camerapos.x+=cameraspeed*deltatime*cos(cangy);
-        camerapos.z+=-cameraspeed*deltatime*sin(cangy);
-    }if(keys[SDL_SCANCODE_SPACE]) {
-        camerapos.y+=cameraspeed*deltatime;
-    }else if(keys[SDL_SCANCODE_LCTRL]) {
-        camerapos.y+=-cameraspeed*deltatime;
-    }
-    // reset scene
-    if(keys[SDL_SCANCODE_R]) {
-        init();
-    }
-
-    // object dragging
-    if(keys[SDL_SCANCODE_C]) {
-        Point3 relp = {.x=0, .y=0, .z=5};
-        Point3 pf = relp;
-        pf = rotate(pf, -cangx, 0); // reverse rotation transformation
-        pf = rotate(pf, 0, -cangy);
-        pf.x += camerapos.x;
-        pf.y += camerapos.y;
-        pf.z += camerapos.z;
-        objects[0].pos = pf;
-        objects[0].v = {0,0,0};
+void terminalmode(bool mode) {
+    if(mode) {
+        terminal = true;
+        SDL_StartTextInput(window);
+        SDL_SetWindowRelativeMouseMode(window, false);
+        SDL_RenderPresent(renderer);
+    } else if(!mode) {
+        SDL_StopTextInput(window);
+        SDL_SetWindowRelativeMouseMode(window, true);
+        terminaltext = "";
+        terminal = false;
     }
 }
 
-string consoletext = "";
-
-void handlekeys(SDL_Event event) {
-    // console
-    if(console && event.type==SDL_EVENT_TEXT_INPUT) {
-        consoletext += event.text.text;
-    }
-    if(event.type == SDL_EVENT_KEY_UP && event.key.key==SDLK_TAB) {
-        if(console) { // exit console
-            SDL_StopTextInput(window);
-            SDL_SetWindowRelativeMouseMode(window, true);
-            consoletext = "";
-            console = false;
-        } else if(!console) { // open console
-            console = true;
-            SDL_StartTextInput(window);
-            SDL_SetWindowRelativeMouseMode(window, false);
+void handlemov(double deltatime) {
+    if(terminal) { // terminal is open
+        
+    } else if(!terminal) { // terminal is closed
+        // terminal
+        if(keys[SDL_SCANCODE_SLASH]) { // open terminal
+            terminalmode(true);
+        }
+        // movement
+        if(keys[SDL_SCANCODE_W]) {
+            camerapos.x+=cameraspeed*deltatime*sin(cangy);
+            camerapos.z+=cameraspeed*deltatime*cos(cangy);
+        }if(keys[SDL_SCANCODE_A]) {
+            camerapos.x+=-cameraspeed*deltatime*cos(cangy);
+            camerapos.z+=cameraspeed*deltatime*sin(cangy);
+        }if(keys[SDL_SCANCODE_S]) {
+            camerapos.x+=-cameraspeed*deltatime*sin(cangy);
+            camerapos.z+=-cameraspeed*deltatime*cos(cangy);
+        }if(keys[SDL_SCANCODE_D]) {
+            camerapos.x+=cameraspeed*deltatime*cos(cangy);
+            camerapos.z+=-cameraspeed*deltatime*sin(cangy);
+        }if(keys[SDL_SCANCODE_SPACE]) {
+            camerapos.y+=cameraspeed*deltatime;
+        }else if(keys[SDL_SCANCODE_LCTRL]) {
+            camerapos.y+=-cameraspeed*deltatime;
+        }
+        // reset scene
+        if(keys[SDL_SCANCODE_R]) {
+            init();
+        }
+        // object dragging
+        if(keys[SDL_SCANCODE_C]) {
+            if(keys[SDL_SCANCODE_E]) {
+                objects[0].xangle = 0;
+                objects[0].yangle = 0;
+                //objects[0].xangle = -cangx;
+                objects[0].yangle = -cangy;
+            }
+            Point3 relp = {.x=0, .y=0, .z=5};
+            Point3 pf = relp;
+            pf = rotate(pf, -cangx, 0); // reverse rotation transformation
+            pf = rotate(pf, 0, -cangy);
+            pf.x += camerapos.x;
+            pf.y += camerapos.y;
+            pf.z += camerapos.z;
+            objects[0].pos = pf;
+            objects[0].v = {0,0,0};
         }
     }
-    // mouse camera control
-    if(!console) {
+}
+
+void handlekeys(SDL_Event event) {
+    // terminal
+    if(terminal) { // terminal opened
+        if(event.type==SDL_EVENT_TEXT_INPUT) { // handle text input
+            // write to terminal
+            terminaltext += event.text.text;
+            cout<<event.text.text;    
+        }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE) { // erase terminal
+            if(terminaltext.size()>0) {
+                //cout<<"erasing ";
+                terminaltext.erase(terminaltext.size()-1);
+            }
+        }
+        if(event.type==SDL_EVENT_KEY_UP&&event.key.key==SDLK_ESCAPE) { // close terminal
+            terminalmode(false);
+        }
+    } else if(!terminal) { // terminal closed
+        // mouse camera control
         if(event.type == SDL_EVENT_MOUSE_MOTION) {
-            float mf = 0.0008f;
+            float mf = 0.0012f;
             cangy+=event.motion.xrel*mf;
             cangx+=-event.motion.yrel*mf;
         }
@@ -244,7 +274,7 @@ void handlekeys(SDL_Event event) {
     }
 }
 
-void update(double deltatime) { //TODO: collision
+void update(double deltatime) {
     xangle+=xanglev*deltatime;
     yangle+=yanglev*deltatime;
     // update pos
@@ -254,146 +284,118 @@ void update(double deltatime) { //TODO: collision
         //camerav.y = 0;
     }
 
-    // update objects
-    for(int i = 0; i < objects.size(); i++) {
-        // collide objects
-        for(int j = 0; j < objects.size();j++) { // FIXME: check if other objs will collide with objects[i]
-            Point3 predictposi = {
-            objects[i].pos.x+objects[i].v.x*deltatime,
-            objects[i].pos.y+objects[i].v.y*deltatime,
-            objects[i].pos.z+objects[i].v.z*deltatime
-            };
-            Point3 predictposj = {
-            objects[j].pos.x+objects[j].v.x*deltatime,
-            objects[j].pos.y+objects[j].v.y*deltatime,
-            objects[j].pos.z+objects[j].v.z*deltatime
-            };
-            if(j!=i) {
-                // for every face
-                for(int k = 0; k < objects[j].edges.size();k++) {
 
+    // update objects
+    for(int n = 0; n < objects.size(); n++) { // for every obj
+        // TODO: collide objects
+        // predict verticesn
+        vector<Point3> predictverticesn; // in world coordinates
+        for(int i = 0; i < objects[n].vertices.size(); i++) {
+            Point3 rv = rotate(objects[n].vertices[i], objects[n].xangle, objects[n].yangle);
+            Point3 wv = {
+                .x=objects[n].pos.x+objects[n].v.x*deltatime+rv.x,
+                .y=objects[n].pos.y+objects[n].v.y*deltatime+rv.y,
+                .z=objects[n].pos.z+objects[n].v.z*deltatime+rv.z
+            };
+            predictverticesn.push_back(wv);
+        }
+        for(int i = 0; i < objects.size(); i++) { // obj to collide with
+            if(i!=n) {
+                // predict verticesi
+                vector<Point3> predictverticesi; // in world coordinates
+                for(int j = 0; j < objects[i].vertices.size(); j++) {
+                    Point3 rv = rotate(objects[i].vertices[j], objects[i].xangle, objects[i].yangle);
+                    Point3 wv = {
+                        .x=objects[i].pos.x+objects[i].v.x*deltatime+rv.x,
+                        .y=objects[i].pos.y+objects[i].v.y*deltatime+rv.y,
+                        .z=objects[i].pos.z+objects[i].v.z*deltatime+rv.z
+                    };
+                    predictverticesi.push_back(wv);
                 }
+                bool collision = true;
+                bool sat;
                 // collision detection
-                // define t
-                Point3 t = {.x=0,.y=0,.z=1};
-                t = {
-                    .x=predictposi.x-predictposj.x,
-                    .y=predictposi.y-predictposj.y,
-                    .z=predictposi.z-predictposj.z
-                };
-                double tlen = sqrt(t.x*t.x+t.y*t.y+t.z*t.z);
-                t = {
-                    .x=t.x/tlen,
-                    .y=t.y/tlen,
-                    .z=t.z/tlen
-                };
-                bool colliding = false;
-                vector<double> projvertsi;
-                for(int k = 0; k < objects[i].vertices.size(); k++) {
-                    double prodct = (predictposi.x+objects[i].vertices[k].x)*t.x+(predictposi.y+objects[i].vertices[k].y)*t.y+(predictposi.y+objects[i].vertices[k].z)*t.z;
-                    projvertsi.push_back(prodct);
+                for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal and for each pair of edges (obj[n]--obj[i])
+                    // for each face normal of obj[n]
+                    Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle, objects[n].yangle);
+                    sat = satcheck(predictverticesn, predictverticesi, rn);
+                    if(sat) {
+                        collision = false;
+                    }
+                    // for each face edge of obj[n] // TODO: make this work ig
+                    //Point3 v0n = rotate(objects[n].vertices[objects[n].edges[j][0]], objects[n].xangle, objects[n].yangle);
+                    //Point3 v1n = rotate(objects[n].vertices[objects[n].edges[j][1]], objects[n].xangle, objects[n].yangle);
+                    //Point3 edgen = {
+                    //    .x=v1n.x-v0n.x,
+                    //    .y=v1n.y-v0n.y,
+                    //    .z=v1n.z-v0n.z
+                    //};
+                    //for(int k = 0; k < objects[i].edges.size(); k++) {
+                    //    Point3 v0i = rotate(objects[i].vertices[objects[i].edges[k][0]], objects[i].xangle, objects[i].yangle);
+                    //    Point3 v1i = rotate(objects[i].vertices[objects[i].edges[k][1]], objects[i].xangle, objects[i].yangle);
+                    //    Point3 edgei = {
+                    //        .x=v1i.x-v0i.x,
+                    //        .y=v1i.y-v0i.y,
+                    //        .z=v1i.z-v0i.z
+                    //    };
+                    //    Point3 crossprod = {
+                    //        .x = (edgen.y*edgei.z-edgen.z*edgei.y),
+                    //        .y = -(edgen.x*edgei.z-edgen.z*edgei.x),
+                    //        .z = (edgen.x*edgei.y-edgen.y*edgei.x)
+                    //    };
+                    //    //cout<<"\n";
+                    //    double crossprodlen = sqrt(crossprod.x*crossprod.x+crossprod.y*crossprod.y+crossprod.z*crossprod.z);
+                    //    if(crossprodlen>(1e-06)) {
+                    //        crossprod.x/=crossprodlen;crossprod.y/=crossprodlen;crossprod.z/=crossprodlen;
+                    //        sat = satcheck(objects[n], objects[i], crossprod);
+                    //    } else {
+                    //        sat = true;
+                    //    }
+                    //    if(sat) { // sat is finding sats where there arent
+                    //        //collision = false;
+                    //        satn++;
+                    //    }
+                    //}
                 }
-                int mini=0, maxi=0;
-                for(int k = 0; k < projvertsi.size(); k++) {
-                    if(projvertsi[k]<projvertsi[mini]) {
-                        mini = k;
-                    }
-                    if(projvertsi[k]>projvertsi[maxi]) {
-                        maxi = k;
-                    }
-                }
-                vector<double> projvertsj;
-                for(int k = 0; k < objects[j].vertices.size(); k++) {
-                    double prodct = (predictposj.x+objects[j].vertices[k].x)*t.x+(predictposj.y+objects[j].vertices[k].y)*t.y+(predictposj.y+objects[j].vertices[k].z)*t.z;
-                    projvertsj.push_back(prodct);
-                }
-                int minj=0, maxj=0;
-                for(int k = 0; k < projvertsj.size(); k++) {
-                    if(projvertsj[k]<projvertsj[minj]) {
-                        minj = k;
-                    }
-                    if(projvertsj[k]>projvertsj[maxj]) {
-                        maxj = k;
+                Point3 rrn;
+                for(int j = 0; j < objects[i].edges.size();j++) {
+                    Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle, objects[i].yangle);
+                    sat = satcheck(objects[i], objects[n], rn);
+                    if(sat) {
+                        collision = false;
+                        rrn = rn;
                     }
                 }
-                if(projvertsj[maxj]>projvertsi[maxi]) {
-                    if(projvertsi[maxi]>projvertsj[minj]) {
-                        colliding=false;
-                    }
-                } 
-                else if(projvertsi[maxi]>projvertsj[maxj]) {
-                    if(projvertsj[maxj]>projvertsi[mini]) {
-                        colliding = false;
-                    }
+                // collision resolution
+                if(collision) {
+                    cout<<"collison ";
+                    double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
+                    double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
+                    double vif = (objects[n].m*(2*vni-vii)+objects[i].m*vii)/(objects[n].m+objects[i].m);
+                    double vnf = vii+vif - vni;
+                    objects[i].v = {
+                        .x=rrn.x*vif,
+                        .y=rrn.y+vif,
+                        .z=rrn.z*vif
+                    };
+                    objects[n].v = {
+                        .x=rrn.x*vnf,
+                        .y=rrn.y+vnf,
+                        .z=rrn.z*vnf
+                    };
                 }
-                //cout<<"mini: "<<mini<<", maxi: "<<maxi<<"\n";
-                // simple test (sphere) collision
-                if(colliding) {
-                    double v1i = objects[i].v.x*t.x+objects[i].v.y*t.y+objects[i].v.z*t.z;
-                    double v2i = objects[j].v.x*t.x+objects[j].v.y*t.y+objects[j].v.z*t.z;
-                    double m1 = objects[i].m; double m2 = objects[j].m;
-                    double v2f = (m1*(2*v1i-v2i)+m2*v2i)/(m1+m2);
-                    double v1f = v2i+v2f-v1i;
-                    
-                    if(objects[i].moveable && objects[j].moveable) {
-                        objects[i].v = {
-                            .x=objects[i].v.x-v1i*t.x+v1f*t.x,
-                            .y=objects[i].v.y-v1i*t.y+v1f*t.y,
-                            .z=objects[i].v.z-v1i*t.z+v1f*t.z
-                        };
-                        objects[j].v = {
-                            .x=objects[j].v.x-v2i*t.x+v2f*t.x,
-                            .y=objects[j].v.y-v2i*t.y+v2f*t.y,
-                            .z=objects[j].v.z-v2i*t.z+v2f*t.z
-                        };
-                    } else if(!objects[i].moveable && objects[j].moveable) {
-                        //v1f*=-1;
-                        cout<<"wall sofuihsf\n";
-                        objects[j].v = {
-                            .x=objects[j].v.x-v2i*t.x+v1f*t.x,
-                            .y=objects[j].v.y-v2i*t.y+v1f*t.y,
-                            .z=objects[j].v.z-v2i*t.z+v1f*t.z
-                        };
-                    } else if(!objects[j].moveable && objects[i].moveable) {
-                        //v2f*=-1;
-                        cout<<"wall afpdodkfd\n";
-                        objects[i].v = {
-                            .x=objects[i].v.x-v1i*t.x+v2f*t.x,
-                            .y=objects[i].v.y-v1i*t.y+v2f*t.y,
-                            .z=objects[i].v.z-v1i*t.z+v2f*t.z
-                        };
-                    }
-                    //cout<<"collision!";
-                }
-                // test bounding collision
-                //if(!objects[j].moveable) {
-                //    if(predictposi.z>wallw/2 || predictposi.z<-wallw/2) {
-                //        objects[i].v.z*=-1;
-                //        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
-                //        cout<<"z collision ";
-                //    }
-                //    if(predictposi.x>wallw/2 || predictposi.x<-wallw/2) {
-                //        objects[i].v.x*=-1;
-                //        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
-                //        cout<<"x collision ";
-                //    }
-                //}
             }
         }
+
         // move objects
-        objects[i].pos.x+=objects[i].v.x;objects[i].pos.y+=objects[i].v.y;objects[i].pos.z+=objects[i].v.z;
+        objects[n].pos.x+=objects[n].v.x*deltatime;objects[n].pos.y+=objects[n].v.y*deltatime;objects[n].pos.z+=objects[n].v.z*deltatime;
         // rotate objects
-        objects[i].xangle+=objects[i].xanglev*deltatime;
-        objects[i].yangle+=objects[i].yanglev*deltatime;
+        objects[n].xangle+=objects[n].xanglev*deltatime;
+        objects[n].yangle+=objects[n].yanglev*deltatime;
     }
 
     // user control
-    if(!console) {
-        // camera movement
-        handlemov(deltatime);
-    } else {
-        
-    }
+    handlemov(deltatime);
     camerapos.x+=camerav.x*deltatime;camerapos.y+=camerav.y*deltatime;camerapos.z+=camerav.z*deltatime;
 }
 
@@ -401,8 +403,9 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
     SDL_SetRenderDrawColor(renderer, 0,0,0,255);
     SDL_RenderClear(renderer);
 
+    // TODO: do this only when width and height are updated(unnecessary steps)
     double la = WIDTH/scale; double lb = HEIGHT/scale;
-    f = la/(2*tan(FOV/2*(std::numbers::pi/180))); // define f from fov // TODO: do this only when width and height are updated
+    f = la/(2*tan(FOV/2*((std::numbers::pi)/180))); // define f from fov
     double cosa = f/sqrt(f*f+la*la); double sina = la/sqrt(f*f+la*la);
     double cosb = f/sqrt(f*f+lb*lb); double sinb = lb/sqrt(f*f+lb*lb);
     Point3 planen[4];
@@ -524,10 +527,11 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
     SDL_SetRenderDrawColor(renderer,200,200,0,255);
     SDL_RenderDebugText(renderer,WIDTH/2,10,("FPS: "+to_string(1/deltatime)).c_str());
 
-    // console
-    if(console) {
-        SDL_SetRenderDrawColor(renderer,255,0,255,255);
-        SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-10,consoletext.c_str());
+    // terminal
+    if(terminal) {
+        SDL_SetRenderDrawColor(renderer, 255,0,255,255);
+        SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-20,"terminal");
+        SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-10,terminaltext.c_str());
     }
 
     SDL_RenderPresent(renderer);

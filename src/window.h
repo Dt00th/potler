@@ -3,9 +3,9 @@
 #pragma once
 using namespace std;
 
-inline const int WIDTH = 1200;
-inline const int HEIGHT = 800;
-inline const double FPS = 60;
+inline int WIDTH = 1200;
+inline int HEIGHT = 800;
+inline const double FPS = 200;
 // SDL
 inline SDL_Window *window = NULL;
 inline SDL_Renderer *renderer = NULL;

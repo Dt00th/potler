@@ -1,6 +1,6 @@
 using namespace std;
 
-
+inline bool terminal = false;
 
 void update(double deltatime);
 

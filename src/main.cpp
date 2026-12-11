@@ -92,6 +92,6 @@ void printobject(Object object) {
 
 int main(int agrc, char* argv[]) {
     startwindow();
-    cout<<"exited";
+    cout<<"\nexited";
     return 0;
 };
