@@ -32,8 +32,8 @@ vector<string> findobjs() {
     return list;
 }
 
-int readobj(string path, Object* destobj, double size) {
-    ifstream file(objpath+path+objext);
+int readobj(string objname, Object* destobj, double size) {
+    ifstream file(objpath+objname+objext);
     string text;
     //cout<<text.size()<<endl;
     string mode = "";

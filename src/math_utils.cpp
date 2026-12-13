@@ -189,3 +189,7 @@ bool checkagaisntplane(Object object, Point3 camerapos, Point3 planenormal, doub
         return true;
     }
 }
+
+vector<vector<SDL_FPoint>> depthsort(vector<vector<SDL_FPoint>> triangles) {
+    
+}

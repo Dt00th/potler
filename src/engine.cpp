@@ -16,16 +16,16 @@
 using namespace std;
 
 // settings
-float dvsize = 160.0f;
 bool collisionenabled = false;
 // visibility settings
+float dvsize = 160.0f;
 bool vischeck = false;
 bool drawv = false;
 bool drawmidd = false;
 bool rendernorm = false;
 bool renderedges = true;
-bool renderfaces = false;
-bool flatshading = false; //TODO: flatshading
+bool renderfaces = true;
+bool flatshading = true;
 bool renderlightv = false;
 bool showind = true;
 // camera
@@ -109,6 +109,23 @@ void addt() {
     objects.push_back(triangle);
 }
 
+void addobj(string objname) {
+    Object obj;
+    readobj(objname, &obj, 1);
+    objects.push_back(obj);
+    makenormals();
+}
+
+void loadrendertestscene() {
+    Object obj;
+    obj.pos = {0,0,0};
+    obj.v = {0,0,0};
+    obj.yanglev = 1;
+    readobj("cube", &obj, 1);
+    objects.push_back(obj);
+    makenormals();
+}
+
 void loadcoltestscene() {
     objects = {};
     //random
@@ -136,13 +153,13 @@ void loadcoltestscene() {
     ground.moveable = false;
     ground.pos = {0,-wallh/2,0};
     Object obj1;
-    readobj("tcube",&obj1, 1);
+    readobj("cube",&obj1, 1);
     obj1.m = 1;
     obj1.pos={0,0,4};
     obj1.xangle = 0; obj1.yangle = 0;
     obj1.xanglev=0; obj1.yanglev=0;
     Object obj2;
-    readobj("tcube",&obj2, 1);
+    readobj("cube",&obj2, 1);
     obj2.m = 1;
     obj2.pos={.x=0,.y=0,.z=0};
     obj2.xangle = 0; obj2.yangle = 0;
@@ -222,8 +239,9 @@ void updatescreen() {
 // prepare scene
 void init() {
     objects = {};
-    loadcliptestscene();
+    //loadcliptestscene();
     //loadcoltestscene();
+    loadrendertestscene();
 }
 
 void start() {
@@ -319,12 +337,13 @@ void handlekeys(SDL_Event event) {
                 terminaltext = "";
             }
         }
+        // handle terminal erasing
         if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE && !keys[SDL_SCANCODE_LCTRL]) { // erase terminaltext
             if(terminaltext.size()-terminalpos>=1) {
                 terminaltext.erase(terminaltext.size()-1-terminalpos, 1);
             }
         }
-        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE && keys[SDL_SCANCODE_LCTRL]) { // erase terminaltext
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE && keys[SDL_SCANCODE_LCTRL]) { // erase by word terminaltext
             while(terminaltext.size()-terminalpos>=1) {
                 if(terminaltext[terminaltext.size()-1-terminalpos]==' ') {
                     terminaltext.erase(terminaltext.size()-1-terminalpos, 1);
@@ -422,14 +441,14 @@ void handlekeys(SDL_Event event) {
     }
 }
 
-double heatloss = 1; // TODO: energy loss
+double heatloss = 1;
 void update(double deltatime) {
     // gravity
     //objects[0].v.y+=-9.8*deltatime;
 
     // update objects
     for(int n = 0; n < objects.size(); n++) { // for every obj
-        // TODO: collide objects
+        // TODO: collision resolution with angular momentum; energy loss
         // predict verticesn
         vector<Point3> predictverticesn; // in world coordinates
         Point3 predictposn = {
@@ -473,14 +492,14 @@ void update(double deltatime) {
                     Point3 rrn; // axis of collision (impacted face normal)
                     for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal of n
                         // for each face normal of obj[n]
-                        Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle, objects[n].yangle);
+                        Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle+objects[i].xanglev*deltatime, objects[n].yangle+objects[n].xanglev*deltatime);
                         sat = satcheck(predictverticesn, predictverticesi, rn);
                         if(sat) {
                             collision = false;
                         } else {
                             rrn  = rn;
                         }
-                        // for each face edge of obj[n] // TODO: make this work ig
+                        // for each face edge of obj[n] // FIXME: edge-cross-product collison detection
                         //Point3 v0n = rotate(objects[n].vertices[objects[n].edges[j][0]], objects[n].xangle, objects[n].yangle);
                         //Point3 v1n = rotate(objects[n].vertices[objects[n].edges[j][1]], objects[n].xangle, objects[n].yangle);
                         //Point3 edgen = {
@@ -516,7 +535,7 @@ void update(double deltatime) {
                         //}
                     }
                     for(int j = 0; j < objects[i].edges.size();j++) { // for each face normal of i
-                        Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle, objects[i].yangle);
+                        Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle+objects[i].xanglev*deltatime, objects[i].yangle+objects[i].yanglev*deltatime);
                         sat = satcheck(objects[i], objects[n], rn);
                         if(sat) {
                             collision = false;
@@ -586,12 +605,10 @@ void update(double deltatime) {
                                 // do nothing
                             }
                         }
-                    } else if(!collisionenabled && (objects[n].moveable||objects[i].moveable)) {
+                    } else if(!collisionenabled && collision && (objects[n].moveable||objects[i].moveable)) {
                         //cout<<"collision ";
                     }
-                    
                 }
-                
             }
         }
 
@@ -605,11 +622,14 @@ void update(double deltatime) {
     camerapos.x+=camerav.x*deltatime;camerapos.y+=camerav.y*deltatime;camerapos.z+=camerav.z*deltatime;
 }
 
-void render(double deltatime) { // TODO: update to homogeneous coordinates
+// TODO: implement depth sort; update to homogeneous coordinates(late)
+void render(double deltatime) {
     SDL_SetRenderDrawColor(renderer, 0,0,0,255);
     SDL_RenderClear(renderer);
     
-    // render objects
+    vector<SDLTriangle> finalsdltriangles;
+    vector<Point3> rnorms;
+    // discard objects; clip and back-face-cull triangles
     for(int n = 0; n < objects.size(); n++) { // for every object
         Object object = objects[n];
         bool objclipped = false;
@@ -618,76 +638,68 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
                 objclipped = true;
             }
         }
-        if(!objclipped) {
+        if(!objclipped && (renderfaces || renderedges)) {
             for(int i = 0; i < object.edges.size(); i++) { // for every face
-                vector<vector<Point3>> triangles;
-                vector<Point3> newface;
-                // translate from 2d vertex pointer array(face x vertex pointer) to 2d vector array of triangle vertices(triangle x vertex)
-                for(int j = 0; j < object.edges[i].size(); j++) { // for vertex pointer
-                    Point3 p = object.vertices[object.edges[i][j]];
-                    // transform from geometry
-                    p = rotate(p, object.xangle, object.yangle);
-                    p.x+=object.pos.x-camerapos.x;p.y+=object.pos.y-camerapos.y;p.z+=object.pos.z-camerapos.z;
-                    p = rotate(p, cangx, cangy);
-                    newface.emplace_back(p);
+                // back-face culling
+                Point3 rmidd = rotate(object.midd[i], object.xangle, object.yangle);
+                rmidd = {
+                    .x=object.pos.x+rmidd.x-camerapos.x,
+                    .y=object.pos.y+rmidd.y-camerapos.y,
+                    .z=object.pos.z+rmidd.z-camerapos.z
+                };
+                rmidd = rotate(rmidd, cangx, cangy);
+                Point3 rnorm = rotate(object.normalv[i], object.xangle, object.yangle);
+                rnorms.push_back(rnorm);
+                Point3 relnorm = rotate(rnorm, cangx, cangy);
+                double relnormprod = relnorm.x*(rmidd.x)+relnorm.y*(rmidd.y)+relnorm.z*(rmidd.z);
+                bool discard = false;
+                if(relnormprod>=0&&renderfaces) {
+                    discard = true;
                 }
-                triangles.emplace_back(newface);
-                // clip face
-                for(int j = 0; j < 4; j++) { // for every plane
-                    if(!triangles.empty() && !triangles[0].empty()) {
-                        triangles = cliptriangle(triangles[0], viewn[j]);
+                if(!discard) {
+                    vector<vector<Point3>> triangles;
+                    vector<Point3> newface;
+                    // translate from 2d vertex pointer array(face x vertex pointer) to 2d vector array of triangle vertices(triangle x vertex)
+                    for(int j = 0; j < object.edges[i].size(); j++) { // for vertex pointer
+                        Point3 p = object.vertices[object.edges[i][j]];
+                        // transform from geometry
+                        p = rotate(p, object.xangle, object.yangle);
+                        p.x+=object.pos.x-camerapos.x;p.y+=object.pos.y-camerapos.y;p.z+=object.pos.z-camerapos.z;
+                        p = rotate(p, cangx, cangy);
+                        newface.emplace_back(p);
                     }
-                }
-                // render face
-                if(renderfaces) {
-                    for(int j = 0; j < triangles.size(); j++) { // for every clipped triangle
-                        SDL_Vertex sdlvertices[triangles[j].size()];
-                        // convert from Point3 to SDL_FPoint
-                        for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
-                            Point3 projp = project(triangles[j][k]);
-                            sdlvertices[k].position = {.x = projp.x, .y= projp.y};
-                            sdlvertices[k].color = {.r=255, .g=0, .b=0, .a=255};
+                    triangles.emplace_back(newface);
+                    // clip face
+                    for(int j = 0; j < 4; j++) { // for every plane
+                        if(!triangles.empty() && !triangles[0].empty()) {
+                            triangles = cliptriangle(triangles[0], viewn[j]);
                         }
-                        SDL_RenderGeometry(renderer, nullptr, sdlvertices, triangles[j].size(), nullptr, 0);
                     }
-                }
-                // render edges
-                //cout<<triangles.size()<<"\n";
-                if(renderedges) {
+                    // pass face by color and projected points
                     for(int j = 0; j < triangles.size(); j++) { // for every clipped triangle
-                        SDL_FPoint points[triangles[j].size()+1];
+                        SDL_FPoint points[triangles[j].size()];
                         // project from Point3 to SDL_FPoint
+                        vector<SDL_FPoint> sdlpoints;
                         for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
                             Point3 projp = project(triangles[j][k]);
                             points[k] = {.x = projp.x, .y= projp.y};
+                            sdlpoints.push_back(points[k]);
                         }
-                        points[triangles[j].size()] = points[0];
-                        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-                        SDL_RenderLines(renderer, points, triangles[j].size()+1);
+                        float cf = 1.0f;
+                        if(flatshading) { // flatshading
+                            float af = 0;
+                            cf =acos(rnorm.x*lightv.x+rnorm.y*lightv.y+rnorm.z*lightv.z)/pi;
+                            //cf-=fmod(cf, 1);
+                        }
+                        SDLTriangle t = {
+                            .points = sdlpoints,
+                            .color = {cf*1,cf*0,cf*0,255}
+                        };
+                        finalsdltriangles.push_back(t);
                     }
                 }
             }
         }
-        
-        // DEBUG: renderplane normal 0
-        int selp = 3;
-        Point3 planenormaltoc = {
-            .x=viewn[selp].x-camerapos.x,
-            .y=viewn[selp].y-camerapos.y,
-            .z=viewn[selp].z-camerapos.z
-        };
-        planenormaltoc = rotate(planenormaltoc, cangx, cangy);
-        Point3 projplanenormal = project(planenormaltoc);
-        Point3 origintoc = {
-            .x=-camerapos.x,
-            .y=-camerapos.y,
-            .z=-camerapos.z
-        };
-        origintoc = rotate(origintoc, cangx, cangy);
-        Point3 projori = project(origintoc);
-        //SDL_SetRenderDrawColor(renderer, 255, 0, 100, 255);
-        //SDL_RenderLine(renderer, projori.x, projori.y, projplanenormal.x, projplanenormal.y);
-
         // drawv
         if(drawv) {
             for(int i = 0; i < object.vertices.size(); i++) {
@@ -708,6 +720,25 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
                     SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
                     SDL_RenderFillRect(renderer, &rect);
                 }
+            }
+        }
+    }
+    // render clipped sdl triangles
+    for(int n = 0; n < finalsdltriangles.size(); n++) {
+        if(renderfaces) {
+            SDL_Vertex sdlvertices[finalsdltriangles[n].points.size()];
+            for(int i = 0; i < finalsdltriangles[n].points.size(); i++) { // for every clipped point
+                sdlvertices[i].position = {.x = finalsdltriangles[n].points[i].x, .y=finalsdltriangles[n].points[i].y};
+                sdlvertices[i].color = finalsdltriangles[n].color;
+            }
+            SDL_RenderGeometry(renderer, nullptr, sdlvertices, finalsdltriangles[n].points.size(), nullptr, 0);
+        }
+        if(renderedges) {
+            SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+            for(int i = 0; i < finalsdltriangles[n].points.size(); i++) {
+                SDL_FPoint point0 = finalsdltriangles[n].points[i];
+                SDL_FPoint point1 = finalsdltriangles[n].points[(i+1)%finalsdltriangles[n].points.size()];
+                SDL_RenderLine(renderer, point0.x, point0.y, point1.x, point1.y);
             }
         }
     }
@@ -744,7 +775,7 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
             }
         }
         if(blinkterminal) {
-            terminaldisplay.replace(terminaldisplay.size()-1-terminalpos, 1, "_");
+            terminaldisplay.replace(((int)terminaldisplay.size())-1-terminalpos, 1, "_");
         }
         SDL_SetRenderDrawColor(renderer, 255,0,255,255);
         SDL_RenderDebugText(renderer,0,HEIGHT-20,"terminal");
@@ -756,8 +787,8 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
 
 void loop1() {
     submitcommand("clearscene", false, &objects, camerapos);
-    submitcommand("spawn tcube 1 0 50 0", false, &objects, camerapos);
-    submitcommand("spawn tcube 100 rand 1 1", false, &objects, camerapos);
+    submitcommand("spawn cube 1 0 50 0", false, &objects, camerapos);
+    submitcommand("spawn cube 100 rand 1 1", false, &objects, camerapos);
 }
 
 double ltime = 0;
@@ -767,7 +798,7 @@ void mainloop() {
     double ctime = chrono::duration_cast<chrono::nanoseconds>(now.time_since_epoch()).count();
     double deltatime = abs(ltime-ctime)/(1e09);
     if(deltatime>=1/FPS && !paused) { // fps loop
-        //update(deltatime);
+        update(deltatime);
         handlemov(deltatime);
         render(deltatime);
         ltime = ctime;

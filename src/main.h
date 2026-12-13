@@ -7,4 +7,4 @@ using namespace std;
 
 vector<string> findobjs();
 
-int readobj(string path, Object* destobj, double size);
+int readobj(string objname, Object* destobj, double size);

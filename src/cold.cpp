@@ -62,10 +62,10 @@ bool satcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis) {
     vector<double> projvertices2;
     int maxind1=0, minind1=0;
     int maxind2=0, minind2=0;
-    for(int n = 0; n < vertices1.size(); n++) {
+    for(int n = 0; n < vertices1.size(); n++) { // find maxind1 and mindind1
         // project onto provided axis
         double projvertex = axis.x*vertices1[n].x+axis.y*vertices1[n].y+axis.z*vertices1[n].z;
-        double alen = axis.x*axis.x+axis.y*axis.y+axis.z*axis.z;
+        double alen = sqrt(axis.x*axis.x+axis.y*axis.y+axis.z*axis.z);
         projvertex/=alen;
         projvertices1.push_back(projvertex);
         // determine maxind and minind
@@ -76,10 +76,10 @@ bool satcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis) {
             minind1=n;
         }
     }
-    for(int n = 0; n < vertices2.size(); n++) {
+    for(int n = 0; n < vertices2.size(); n++) { // find maxind2 and minind2
         // project onto provided axis
         double projvertex = axis.x*vertices2[n].x+axis.y*vertices2[n].y+axis.z*vertices2[n].z;
-        double alen = axis.x*axis.x+axis.y*axis.y+axis.z*axis.z;
+        double alen = sqrt(axis.x*axis.x+axis.y*axis.y+axis.z*axis.z);
         projvertex/=alen;
         projvertices2.push_back(projvertex);
         // determine maxind and minind

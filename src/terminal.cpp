@@ -88,6 +88,7 @@ void terminalmode(bool mode, SDL_Window *window, SDL_Renderer *renderer) {
 }
 
 void submitcommand(string input, bool recordcommand, vector<Object>* objects, Point3 camerapos) {
+    terminalpos = 0;
     // format
     string command; vector<string> args;
     splitintocommandandargs(input, &command, &args);
@@ -141,6 +142,7 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, Po
                 objects->push_back(obj0);
             }
         }
+        makenormals();
     } else if(command=="clearscene") {
         objects->clear();
     } else if(command=="clear") {
@@ -169,6 +171,7 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, Po
         genplane(&obj, width, height, xang, yang);
         obj.pos = pos;
         objects->push_back(obj);
+        makenormals();
     } else { // discard
         addtoh = false;
     }
