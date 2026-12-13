@@ -5,11 +5,14 @@ using namespace std;
 
 inline int WIDTH = 1200;
 inline int HEIGHT = 800;
-inline const double FPS = 200;
+inline const double FPS = 1000;
 // SDL
 inline SDL_Window *window = NULL;
 inline SDL_Renderer *renderer = NULL;
 // keys
 inline const bool *keys = SDL_GetKeyboardState(NULL);
+//
+inline bool paused = false;
+inline bool running = false;
 
 void startwindow();

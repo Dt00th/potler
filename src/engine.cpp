@@ -3,20 +3,21 @@
 #include <vector>
 #include <math.h>
 #include <random>
-#include "math_utils.h"
-#include "main.h"
-#include "window.h"
 #include <array>
 #include <ctime>
 #include <numbers>
-#include "cold.h"
+#include <chrono>
 #include "engine.h"
+#include "math_utils.h"
+#include "main.h"
+#include "window.h"
+#include "cold.h"
+#include "terminal.h"
 using namespace std;
 
-// mode
-string terminaltext = "";
 // settings
 float dvsize = 160.0f;
+bool collisionenabled = false;
 // visibility settings
 bool vischeck = false;
 bool drawv = false;
@@ -26,20 +27,20 @@ bool renderedges = true;
 bool renderfaces = false;
 bool flatshading = false; //TODO: flatshading
 bool renderlightv = false;
-bool showind = false;
+bool showind = true;
 // camera
+Point3 viewn[4];
 Point3 camerapos = {.x=0,.y=0,.z=-5};
 double cameraspeed = 10;
 Point3 camerav = {.x=0,.y=0,.z=0};
 double cangx = 0.0f; double cangy = 0.0f;
-double xangle=0.0f;double yangle=0.0f;
-double xanglev=0.0f;double yanglev=0.5f;
 // world
 vector<Object> objects;
 Point3 lightv = {.x=1,.y=0,.z=0};
 
 void makenormals() {
     for(int j = 0; j< objects.size();j++) {
+        objects[j].normalv = {};
         for(int i = 0; i < objects[j].edges.size();i++) { // for face
             Point3 p0 = objects[j].vertices[objects[j].edges[i][0]];
             Point3 p1 = objects[j].vertices[objects[j].edges[i][1]];
@@ -61,6 +62,15 @@ void makenormals() {
             };
             objects[j].midd.push_back(gmidd);
         }
+        double boundingradius=0;
+        for(int i = 0; i < objects[j].vertices.size(); i++) { // for vertices
+            Point3 v = objects[j].vertices[i];
+            double dtoc=sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
+            if(dtoc>boundingradius) {
+                boundingradius=dtoc;
+            }
+        }
+        objects[j].boundingradius = boundingradius;
     }
 }
 
@@ -84,11 +94,13 @@ void genplane(Object* destobj, double width, double height, double xang, double 
 }
 
 void addt() {
-    struct Object triangle = {
+    double tsize = 10;
+    double ang = hpi;
+    Object triangle = {
         .vertices={
-            {.x=-.5,.y=0,.z=0},
-            {.x=-0,.y=.5,.z=0},
-            {.x=.5,.y=0,.z=0},
+            {.x=tsize*cos(ang),.y=tsize*sin(ang),.z=0},
+            {.x=tsize*cos(ang+2*pi/3),.y=tsize*sin(ang+2*pi/3),.z=0},
+            {.x=tsize*cos(ang+4*pi/3),.y=tsize*sin(ang+4*pi/3),.z=0},
         },
         .edges={
             {0,1,2}
@@ -97,7 +109,7 @@ void addt() {
     objects.push_back(triangle);
 }
 
-void init() {
+void loadcoltestscene() {
     objects = {};
     //random
     srand(time(0));
@@ -113,31 +125,31 @@ void init() {
     Object wall1 = wall0;
     wall1.pos = {0,0,wallw/2};
     Object wall2;
-    genplane(&wall2, wallw, wallh, 0, 3.14159265358979323846/2);
+    genplane(&wall2, wallw, wallh, 0, hpi);
     wall2.moveable = false;
     wall2.pos = {wallw/2, 0, 0};
     Object wall3 = wall2;
     wall2.pos = {-wallw/2, 0, 0};
     // ground
     Object ground;
-    genplane(&ground, 1e2, 1e2, 3.14159265358979323846/2,0);
+    genplane(&ground, wallw, wallw, hpi,0);
     ground.moveable = false;
-    ground.pos = {0,-.5,0};
+    ground.pos = {0,-wallh/2,0};
     Object obj1;
-    readfile("assets/objects/tcube.obj",&obj1);
+    readobj("tcube",&obj1, 1);
     obj1.m = 1;
     obj1.pos={0,0,4};
     obj1.xangle = 0; obj1.yangle = 0;
     obj1.xanglev=0; obj1.yanglev=0;
     Object obj2;
-    readfile("assets/objects/tcube.obj",&obj2);
+    readobj("tcube",&obj2, 1);
     obj2.m = 1;
     obj2.pos={.x=0,.y=0,.z=0};
     obj2.xangle = 0; obj2.yangle = 0;
     obj2.xanglev=0;obj2.yanglev=-0;
-    // collision test
-    double speed = 2;
-    double shootangleamp = 3.14159265358979323846/2;
+
+    double speed = 15;
+    double shootangleamp = hpi;
     double theta1 = -fmod(rand(),shootangleamp);
     double theta2 = fmod(rand(),shootangleamp);
     obj1.v= {
@@ -156,47 +168,78 @@ void init() {
     //obj1.v = {0,0,0};
     //obj1.yanglev = 1;
     //obj1.pos={.x=0,.y=0,.z=0};
-    //obj1.v={0,0,0};obj2.v={0,0,0};
+    obj1.v={0,0,0};obj2.v={0,0,0};
     //obj1.xangle=std::numbers::pi/3;
 
     // add objects
     objects.push_back(obj1);
     objects.push_back(obj2);
-    //objects.push_back(ground);
-    //objects.push_back(wall0);
-    //objects.push_back(wall1);
-    //objects.push_back(wall2);
-    //objects.push_back(wall3);
+    objects.push_back(ground);
+    objects.push_back(wall0);
+    objects.push_back(wall1);
+    objects.push_back(wall2);
+    objects.push_back(wall3);
     //addt();
     makenormals();
 }
 
+void loadcliptestscene() {
+    Object obj1;
+    genplane(&obj1, 10, 10, 0, 0);
+    objects.push_back(obj1);
+    //addt();
+    makenormals();
+}
+
+void updatescreen() {
+    SDL_GetWindowSizeInPixels(window, &WIDTH, &HEIGHT);
+    double la = WIDTH/scale; double lb = HEIGHT/scale;
+    f = la/(2*tan(FOV/2*((pi)/180))); // define f from fov
+    double cosa = f/sqrt(f*f+la*la); double sina = la/sqrt(f*f+la*la);
+    double cosb = f/sqrt(f*f+lb*lb); double sinb = lb/sqrt(f*f+lb*lb);
+    viewn[0] = {
+        .x=cosa,
+        .y=0,
+        .z=sina
+    };
+    viewn[1] = {
+        .x=-cosa,
+        .y=0,
+        .z=sina
+    };
+    viewn[2] = {
+        .x=0,
+        .y=cosb,
+        .z=sinb
+    };
+    viewn[3] = {
+        .x=0,
+        .y=-cosb,
+        .z=sinb
+    };
+}
+
+// prepare scene
+void init() {
+    objects = {};
+    loadcliptestscene();
+    //loadcoltestscene();
+}
+
 void start() {
+    updatescreen();
     camerapos = {.x=0,.y=.5,.z=-3};
     init();
 }
 
-void terminalmode(bool mode) {
-    if(mode) {
-        terminal = true;
-        SDL_StartTextInput(window);
-        SDL_SetWindowRelativeMouseMode(window, false);
-        SDL_RenderPresent(renderer);
-    } else if(!mode) {
-        SDL_StopTextInput(window);
-        SDL_SetWindowRelativeMouseMode(window, true);
-        terminaltext = "";
-        terminal = false;
-    }
-}
-
+Point3 lastgrabpos;
 void handlemov(double deltatime) {
     if(terminal) { // terminal is open
         
     } else if(!terminal) { // terminal is closed
         // terminal
         if(keys[SDL_SCANCODE_SLASH]) { // open terminal
-            terminalmode(true);
+            terminalmode(true, window, renderer);
         }
         // movement
         if(keys[SDL_SCANCODE_W]) {
@@ -215,6 +258,10 @@ void handlemov(double deltatime) {
             camerapos.y+=cameraspeed*deltatime;
         }else if(keys[SDL_SCANCODE_LCTRL]) {
             camerapos.y+=-cameraspeed*deltatime;
+        }
+        // add object to scene
+        if(keys[SDL_SCANCODE_0]) {
+            //submitcommand("spawn tcube 1 ~", &objects, camerapos);
         }
         // reset scene
         if(keys[SDL_SCANCODE_R]) {
@@ -235,28 +282,129 @@ void handlemov(double deltatime) {
             pf.x += camerapos.x;
             pf.y += camerapos.y;
             pf.z += camerapos.z;
+            double grabf = (1e4);
+            objects[0].v = {
+                .x=(pf.x-lastgrabpos.x)*deltatime*grabf,
+                .y=(pf.y-lastgrabpos.y)*deltatime*grabf,
+                .z=(pf.z-lastgrabpos.z)*deltatime*grabf
+            };
             objects[0].pos = pf;
-            objects[0].v = {0,0,0};
+            lastgrabpos = pf;
         }
     }
 }
 
 void handlekeys(SDL_Event event) {
+    // quit
+    if(SDL_GetKeyboardState(NULL)[SDL_SCANCODE_Q]==true&&paused) {
+        running = false;
+    }
     // terminal
     if(terminal) { // terminal opened
         if(event.type==SDL_EVENT_TEXT_INPUT) { // handle text input
             // write to terminal
-            terminaltext += event.text.text;
-            cout<<event.text.text;    
-        }
-        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE) { // erase terminal
             if(terminaltext.size()>0) {
-                //cout<<"erasing ";
-                terminaltext.erase(terminaltext.size()-1);
+                terminaltext.insert(terminaltext.size()-terminalpos, event.text.text);
+            } else {
+                terminaltext+=event.text.text;
+            }
+            blinkterminal = true;
+            blinkingtimerterminal = 0;
+        }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_RETURN) { // submit terminaltext
+            if(terminaltext.size()>0) {
+                //cout<<terminaltext;
+                submitcommand(terminaltext, true, &objects, camerapos);
+                makenormals();
+                terminaltext = "";
             }
         }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE && !keys[SDL_SCANCODE_LCTRL]) { // erase terminaltext
+            if(terminaltext.size()-terminalpos>=1) {
+                terminaltext.erase(terminaltext.size()-1-terminalpos, 1);
+            }
+        }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_BACKSPACE && keys[SDL_SCANCODE_LCTRL]) { // erase terminaltext
+            while(terminaltext.size()-terminalpos>=1) {
+                if(terminaltext[terminaltext.size()-1-terminalpos]==' ') {
+                    terminaltext.erase(terminaltext.size()-1-terminalpos, 1);
+                    break;
+                }
+                terminaltext.erase(terminaltext.size()-1-terminalpos, 1);
+            }
+        }
+        // handle terminal navigation
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_UP) { // history scroll up
+            if(terminalhistory.size()>0&&historyindex<terminalhistory.size()) {
+                if(historyindex==0) {
+                    terminaltext = terminalhistory[terminalhistory.size()-1];
+                    historyindex++;
+                } else {
+                    historyindex++;
+                    terminaltext = terminalhistory[terminalhistory.size()-historyindex];
+                }
+            } else if(terminalhistory.size()>0) {
+                // do nothing
+            }
+        }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_DOWN) { // history scroll down
+            if(terminalhistory.size()>0&&historyindex>1) {
+                historyindex--;
+                terminaltext = terminalhistory[terminalhistory.size()-historyindex];
+            } else if(historyindex==1) {
+                historyindex=0;
+                terminaltext="";
+            }
+        }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_RIGHT) { // strafe right
+            if(keys[SDL_SCANCODE_LCTRL]) {
+                while(terminalpos>0) {
+                    terminalpos--;
+                    if(terminaltext[terminaltext.size()-1-terminalpos]==' ') {
+                        break;
+                    }
+                }
+                blinkterminal = true;
+                blinkingtimerterminal = 0;
+            } else {
+                if(terminalpos>0) {
+                    terminalpos--;
+                }
+                blinkterminal = true;
+                blinkingtimerterminal = 0;
+            }
+        }
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_LEFT) { // strafe left
+            if(keys[SDL_SCANCODE_LCTRL]) {
+                while(terminaltext.size()-terminalpos>0) {
+                    terminalpos++;
+                    if(terminaltext.size()-terminalpos<1) {
+                        break;
+                    }
+                    if(terminaltext[terminaltext.size()-1-terminalpos]==' ') {
+                        break;
+                    }
+                }
+                blinkterminal = true;
+                blinkingtimerterminal = 0;
+            } else {
+                if(terminaltext.size()-terminalpos>0) {
+                    terminalpos++;
+                }
+                blinkterminal = true;
+                blinkingtimerterminal = 0;
+            }
+        }
+
+        // fill
+        if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_TAB) {
+            if(getterminaltooltip(terminaltext).size()==1) {
+                terminaltext = getterminaltooltip(terminaltext)[0];
+            }
+        }
+
         if(event.type==SDL_EVENT_KEY_UP&&event.key.key==SDLK_ESCAPE) { // close terminal
-            terminalmode(false);
+            terminalmode(false, window, renderer);
         }
     } else if(!terminal) { // terminal closed
         // mouse camera control
@@ -274,28 +422,27 @@ void handlekeys(SDL_Event event) {
     }
 }
 
+double heatloss = 1; // TODO: energy loss
 void update(double deltatime) {
-    xangle+=xanglev*deltatime;
-    yangle+=yanglev*deltatime;
-    // update pos
-    //camerav.y+=-9.8*deltatime; // simple gravity
-    if(camerapos.y<0) { // simple ground
-        //camerapos.y = 0;
-        //camerav.y = 0;
-    }
-
+    // gravity
+    //objects[0].v.y+=-9.8*deltatime;
 
     // update objects
     for(int n = 0; n < objects.size(); n++) { // for every obj
         // TODO: collide objects
         // predict verticesn
         vector<Point3> predictverticesn; // in world coordinates
+        Point3 predictposn = {
+            .x=objects[n].pos.x+objects[n].v.x*deltatime,
+            .y=objects[n].pos.y+objects[n].v.y*deltatime,
+            .z=objects[n].pos.z+objects[n].v.z*deltatime
+        };
         for(int i = 0; i < objects[n].vertices.size(); i++) {
             Point3 rv = rotate(objects[n].vertices[i], objects[n].xangle, objects[n].yangle);
             Point3 wv = {
-                .x=objects[n].pos.x+objects[n].v.x*deltatime+rv.x,
-                .y=objects[n].pos.y+objects[n].v.y*deltatime+rv.y,
-                .z=objects[n].pos.z+objects[n].v.z*deltatime+rv.z
+                .x=predictposn.x+rv.x,
+                .y=predictposn.y+rv.y,
+                .z=predictposn.z+rv.z
             };
             predictverticesn.push_back(wv);
         }
@@ -303,94 +450,148 @@ void update(double deltatime) {
             if(i!=n) {
                 // predict verticesi
                 vector<Point3> predictverticesi; // in world coordinates
-                for(int j = 0; j < objects[i].vertices.size(); j++) {
-                    Point3 rv = rotate(objects[i].vertices[j], objects[i].xangle, objects[i].yangle);
-                    Point3 wv = {
-                        .x=objects[i].pos.x+objects[i].v.x*deltatime+rv.x,
-                        .y=objects[i].pos.y+objects[i].v.y*deltatime+rv.y,
-                        .z=objects[i].pos.z+objects[i].v.z*deltatime+rv.z
-                    };
-                    predictverticesi.push_back(wv);
-                }
-                bool collision = true;
-                bool sat;
-                // collision detection
-                for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal and for each pair of edges (obj[n]--obj[i])
-                    // for each face normal of obj[n]
-                    Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle, objects[n].yangle);
-                    sat = satcheck(predictverticesn, predictverticesi, rn);
-                    if(sat) {
-                        collision = false;
-                    }
-                    // for each face edge of obj[n] // TODO: make this work ig
-                    //Point3 v0n = rotate(objects[n].vertices[objects[n].edges[j][0]], objects[n].xangle, objects[n].yangle);
-                    //Point3 v1n = rotate(objects[n].vertices[objects[n].edges[j][1]], objects[n].xangle, objects[n].yangle);
-                    //Point3 edgen = {
-                    //    .x=v1n.x-v0n.x,
-                    //    .y=v1n.y-v0n.y,
-                    //    .z=v1n.z-v0n.z
-                    //};
-                    //for(int k = 0; k < objects[i].edges.size(); k++) {
-                    //    Point3 v0i = rotate(objects[i].vertices[objects[i].edges[k][0]], objects[i].xangle, objects[i].yangle);
-                    //    Point3 v1i = rotate(objects[i].vertices[objects[i].edges[k][1]], objects[i].xangle, objects[i].yangle);
-                    //    Point3 edgei = {
-                    //        .x=v1i.x-v0i.x,
-                    //        .y=v1i.y-v0i.y,
-                    //        .z=v1i.z-v0i.z
-                    //    };
-                    //    Point3 crossprod = {
-                    //        .x = (edgen.y*edgei.z-edgen.z*edgei.y),
-                    //        .y = -(edgen.x*edgei.z-edgen.z*edgei.x),
-                    //        .z = (edgen.x*edgei.y-edgen.y*edgei.x)
-                    //    };
-                    //    //cout<<"\n";
-                    //    double crossprodlen = sqrt(crossprod.x*crossprod.x+crossprod.y*crossprod.y+crossprod.z*crossprod.z);
-                    //    if(crossprodlen>(1e-06)) {
-                    //        crossprod.x/=crossprodlen;crossprod.y/=crossprodlen;crossprod.z/=crossprodlen;
-                    //        sat = satcheck(objects[n], objects[i], crossprod);
-                    //    } else {
-                    //        sat = true;
-                    //    }
-                    //    if(sat) { // sat is finding sats where there arent
-                    //        //collision = false;
-                    //        satn++;
-                    //    }
-                    //}
-                }
-                Point3 rrn;
-                for(int j = 0; j < objects[i].edges.size();j++) {
-                    Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle, objects[i].yangle);
-                    sat = satcheck(objects[i], objects[n], rn);
-                    if(sat) {
-                        collision = false;
-                        rrn = rn;
-                    }
-                }
-                rrn = {
-                    .x=objects[n].pos.x-objects[i].pos.x,
-                    .y=objects[n].pos.y-objects[i].pos.y,
-                    .z=objects[n].pos.z-objects[i].pos.z
+                Point3 predictposi = {
+                    .x=objects[i].pos.x+objects[i].v.x*deltatime,
+                    .y=objects[i].pos.y+objects[i].v.y*deltatime,
+                    .z=objects[i].pos.z+objects[i].v.z*deltatime
                 };
-                double rrnlen = sqrt(rrn.x*rrn.x+rrn.y*rrn.y+rrn.z*rrn.z);
-                rrn.x/=rrnlen;rrn.y/=rrnlen;rrn.z/=rrnlen;
-                // collision resolution
-                if(collision) {
-                    cout<<"collison ";
-                    double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
-                    double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
-                    double vif = (objects[n].m*(2*vni-vii)+objects[i].m*vii)/(objects[n].m+objects[i].m);
-                    double vnf = vii+vif - vni;
-                    objects[i].v = {
-                        .x=rrn.x*vif,
-                        .y=rrn.y*vif,
-                        .z=rrn.z*vif
-                    };
-                    objects[n].v = {
-                        .x=rrn.x*vnf,
-                        .y=rrn.y*vnf,
-                        .z=rrn.z*vnf
-                    };
+                bool bcheck = checkboundingobjects(predictposn, predictposi, objects[n].boundingradius, objects[i].boundingradius);
+                if(bcheck) {
+                    // predictposi
+                    for(int j = 0; j < objects[i].vertices.size(); j++) {
+                        Point3 rv = rotate(objects[i].vertices[j], objects[i].xangle, objects[i].yangle);
+                        Point3 wv = {
+                            .x=predictposi.x+rv.x,
+                            .y=predictposi.y+rv.y,
+                            .z=predictposi.z+rv.z
+                        };
+                        predictverticesi.push_back(wv);
+                    }
+                    bool collision = true;
+                    bool sat;
+                    // collision detection
+                    Point3 rrn; // axis of collision (impacted face normal)
+                    for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal of n
+                        // for each face normal of obj[n]
+                        Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle, objects[n].yangle);
+                        sat = satcheck(predictverticesn, predictverticesi, rn);
+                        if(sat) {
+                            collision = false;
+                        } else {
+                            rrn  = rn;
+                        }
+                        // for each face edge of obj[n] // TODO: make this work ig
+                        //Point3 v0n = rotate(objects[n].vertices[objects[n].edges[j][0]], objects[n].xangle, objects[n].yangle);
+                        //Point3 v1n = rotate(objects[n].vertices[objects[n].edges[j][1]], objects[n].xangle, objects[n].yangle);
+                        //Point3 edgen = {
+                        //    .x=v1n.x-v0n.x,
+                        //    .y=v1n.y-v0n.y,
+                        //    .z=v1n.z-v0n.z
+                        //};
+                        //for(int k = 0; k < objects[i].edges.size(); k++) {
+                        //    Point3 v0i = rotate(objects[i].vertices[objects[i].edges[k][0]], objects[i].xangle, objects[i].yangle);
+                        //    Point3 v1i = rotate(objects[i].vertices[objects[i].edges[k][1]], objects[i].xangle, objects[i].yangle);
+                        //    Point3 edgei = {
+                        //        .x=v1i.x-v0i.x,
+                        //        .y=v1i.y-v0i.y,
+                        //        .z=v1i.z-v0i.z
+                        //    };
+                        //    Point3 crossprod = {
+                        //        .x = (edgen.y*edgei.z-edgen.z*edgei.y),
+                        //        .y = -(edgen.x*edgei.z-edgen.z*edgei.x),
+                        //        .z = (edgen.x*edgei.y-edgen.y*edgei.x)
+                        //    };
+                        //    //cout<<"\n";
+                        //    double crossprodlen = sqrt(crossprod.x*crossprod.x+crossprod.y*crossprod.y+crossprod.z*crossprod.z);
+                        //    if(crossprodlen>(1e-06)) {
+                        //        crossprod.x/=crossprodlen;crossprod.y/=crossprodlen;crossprod.z/=crossprodlen;
+                        //        sat = satcheck(objects[n], objects[i], crossprod);
+                        //    } else {
+                        //        sat = true;
+                        //    }
+                        //    if(sat) { // sat is finding sats where there arent
+                        //        //collision = false;
+                        //        satn++;
+                        //    }
+                        //}
+                    }
+                    for(int j = 0; j < objects[i].edges.size();j++) { // for each face normal of i
+                        Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle, objects[i].yangle);
+                        sat = satcheck(objects[i], objects[n], rn);
+                        if(sat) {
+                            collision = false;
+                        } else {
+                            rrn  = rn;
+                        }
+                    }
+                    //rrn = {
+                    //    .x=objects[n].pos.x-objects[i].pos.x,
+                    //    .y=objects[n].pos.y-objects[i].pos.y,
+                    //    .z=objects[n].pos.z-objects[i].pos.z
+                    //};
+                    double rrnlen = sqrt(rrn.x*rrn.x+rrn.y*rrn.y+rrn.z*rrn.z);
+                    rrn.x/=rrnlen;rrn.y/=rrnlen;rrn.z/=rrnlen;
+                    // collision resolution
+                    if(collisionenabled) {
+                        if(collision && rrn.x) {
+                            if(objects[n].moveable && objects[i].moveable) {
+                                //cout<<"object collison ";
+                                double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
+                                double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
+                                double vif = (objects[n].m*(2*vni-vii)+objects[i].m*vii)/(objects[n].m+objects[i].m);
+                                double vnf = vii+vif - vni;
+                                objects[i].v = {
+                                    .x=objects[i].v.x-rrn.x*vii+rrn.x*vif,
+                                    .y=objects[i].v.y-rrn.y*vii+rrn.y*vif,
+                                    .z=objects[i].v.z-rrn.z*vii+rrn.z*vif
+                                };
+                                objects[n].v = {
+                                    .x=objects[n].v.x-rrn.x*vni+rrn.x*vnf,
+                                    .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
+                                    .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
+                                };
+                            } else if(!objects[n].moveable && objects[i].moveable) {
+                                //cout<<"wall collision ";
+                                double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
+                                double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
+                                double vif = heatloss*(vni-vii);
+                                double vnf = vni;
+                                objects[i].v = {
+                                    .x=objects[i].v.x-rrn.x*vii+rrn.x*vif,
+                                    .y=objects[i].v.y-rrn.y*vii+rrn.y*vif,
+                                    .z=objects[i].v.z-rrn.z*vii+rrn.z*vif
+                                };
+                                //objects[n].v = {
+                                //    .x=objects[n].v.x-rrn.x*vni+rrn.x*vnf,
+                                //    .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
+                                //    .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
+                                //};
+                            } else if(objects[n].moveable && !objects[i].moveable) {
+                                //cout<<"wall collision ";
+                                double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
+                                double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
+                                double vnf = heatloss*(vii-vni);
+                                double vif = vii;
+                                //objects[i].v = {
+                                //    .x=objects[i].v.x-rrn.x*vii+rrn.x*vif,
+                                //    .y=objects[i].v.y-rrn.y*vii+rrn.y*vif,
+                                //    .z=objects[i].v.z-rrn.z*vii+rrn.z*vif
+                                //};
+                                objects[n].v = {
+                                    .x=objects[n].v.x-rrn.x*vni+rrn.x*vnf,
+                                    .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
+                                    .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
+                                };
+                            } else if(!objects[n].moveable && !objects[i].moveable) {
+                                // do nothing
+                            }
+                        }
+                    } else if(!collisionenabled && (objects[n].moveable||objects[i].moveable)) {
+                        //cout<<"collision ";
+                    }
+                    
                 }
+                
             }
         }
 
@@ -401,98 +602,79 @@ void update(double deltatime) {
         objects[n].yangle+=objects[n].yanglev*deltatime;
     }
 
-    // user control
-    handlemov(deltatime);
     camerapos.x+=camerav.x*deltatime;camerapos.y+=camerav.y*deltatime;camerapos.z+=camerav.z*deltatime;
 }
 
 void render(double deltatime) { // TODO: update to homogeneous coordinates
     SDL_SetRenderDrawColor(renderer, 0,0,0,255);
     SDL_RenderClear(renderer);
-
-    // TODO: do this only when width and height are updated(unnecessary steps)
-    double la = WIDTH/scale; double lb = HEIGHT/scale;
-    f = la/(2*tan(FOV/2*((std::numbers::pi)/180))); // define f from fov
-    double cosa = f/sqrt(f*f+la*la); double sina = la/sqrt(f*f+la*la);
-    double cosb = f/sqrt(f*f+lb*lb); double sinb = lb/sqrt(f*f+lb*lb);
-    Point3 planen[4];
-    planen[0] = {
-        .x=cosa,
-        .y=0,
-        .z=sina
-    };
-    planen[1] = {
-        .x=-cosa,
-        .y=0,
-        .z=sina
-    };
-    planen[2] = {
-        .x=0,
-        .y=cosb,
-        .z=sinb
-    };
-    planen[3] = {
-        .x=0,
-        .y=-cosb,
-        .z=sinb
-    };
-
+    
     // render objects
     for(int n = 0; n < objects.size(); n++) { // for every object
         Object object = objects[n];
-        for(int i = 0; i < object.edges.size(); i++) { // for every face
-            vector<vector<Point3>> triangles;
-            vector<Point3> newface;
-            // translate from 2d vertex pointer array(face x vertex pointer) to 2d vector array of triangle vertices(triangle x vertex)
-            for(int j = 0; j < object.edges[i].size(); j++) { // for vertex pointer
-                Point3 p = object.vertices[object.edges[i][j]];
-                // transform from geometry
-                p = rotate(p, object.xangle, object.yangle);
-                p.x+=object.pos.x-camerapos.x;p.y+=object.pos.y-camerapos.y;p.z+=object.pos.z-camerapos.z;
-                p = rotate(p, cangx, cangy);
-                newface.emplace_back(p);
+        bool objclipped = false;
+        for(int i = 0; i < 4; i++) {
+            if(!checkagaisntplane(object, camerapos, viewn[i], cangx, cangy)) {
+                objclipped = true;
             }
-            triangles.emplace_back(newface);
-            // clip face
-            for(int j = 0; j < 4; j++) { // for every plane
-                if(!triangles.empty() && !triangles[0].empty()) {
-                    triangles = cliptriangle(triangles[0], planen[j]);
+        }
+        if(!objclipped) {
+            for(int i = 0; i < object.edges.size(); i++) { // for every face
+                vector<vector<Point3>> triangles;
+                vector<Point3> newface;
+                // translate from 2d vertex pointer array(face x vertex pointer) to 2d vector array of triangle vertices(triangle x vertex)
+                for(int j = 0; j < object.edges[i].size(); j++) { // for vertex pointer
+                    Point3 p = object.vertices[object.edges[i][j]];
+                    // transform from geometry
+                    p = rotate(p, object.xangle, object.yangle);
+                    p.x+=object.pos.x-camerapos.x;p.y+=object.pos.y-camerapos.y;p.z+=object.pos.z-camerapos.z;
+                    p = rotate(p, cangx, cangy);
+                    newface.emplace_back(p);
                 }
-            }
-            // render face
-            if(renderfaces) {
-                for(int j = 0; j < triangles.size(); j++) { // for every clipped triangle
-                    SDL_Vertex sdlvertices[triangles[j].size()];
-                    // convert from Point3 to SDL_FPoint
-                    for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
-                        Point3 projp = project(triangles[j][k]);
-                        sdlvertices[k].position = {.x = projp.x, .y= projp.y};
-                        sdlvertices[k].color = {.r=255, .g=0, .b=0, .a=255};
+                triangles.emplace_back(newface);
+                // clip face
+                for(int j = 0; j < 4; j++) { // for every plane
+                    if(!triangles.empty() && !triangles[0].empty()) {
+                        triangles = cliptriangle(triangles[0], viewn[j]);
                     }
-                    SDL_RenderGeometry(renderer, nullptr, sdlvertices, triangles[j].size(), nullptr, 0);
                 }
-            }
-            // render edges
-            if(renderedges) {
-                for(int j = 0; j < triangles.size(); j++) { // for every clipped triangle
-                    SDL_FPoint points[triangles[j].size()+1];
-                    // convert from Point3 to SDL_FPoint
-                    for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
-                        Point3 projp = project(triangles[j][k]);
-                        points[k] = {.x = projp.x, .y= projp.y};
+                // render face
+                if(renderfaces) {
+                    for(int j = 0; j < triangles.size(); j++) { // for every clipped triangle
+                        SDL_Vertex sdlvertices[triangles[j].size()];
+                        // convert from Point3 to SDL_FPoint
+                        for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
+                            Point3 projp = project(triangles[j][k]);
+                            sdlvertices[k].position = {.x = projp.x, .y= projp.y};
+                            sdlvertices[k].color = {.r=255, .g=0, .b=0, .a=255};
+                        }
+                        SDL_RenderGeometry(renderer, nullptr, sdlvertices, triangles[j].size(), nullptr, 0);
                     }
-                    points[triangles[j].size()] = points[0];
-                    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
-                    SDL_RenderLines(renderer, points, triangles[j].size()+1);
+                }
+                // render edges
+                //cout<<triangles.size()<<"\n";
+                if(renderedges) {
+                    for(int j = 0; j < triangles.size(); j++) { // for every clipped triangle
+                        SDL_FPoint points[triangles[j].size()+1];
+                        // project from Point3 to SDL_FPoint
+                        for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
+                            Point3 projp = project(triangles[j][k]);
+                            points[k] = {.x = projp.x, .y= projp.y};
+                        }
+                        points[triangles[j].size()] = points[0];
+                        SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+                        SDL_RenderLines(renderer, points, triangles[j].size()+1);
+                    }
                 }
             }
         }
+        
         // DEBUG: renderplane normal 0
         int selp = 3;
         Point3 planenormaltoc = {
-            .x=planen[selp].x-camerapos.x,
-            .y=planen[selp].y-camerapos.y,
-            .z=planen[selp].z-camerapos.z
+            .x=viewn[selp].x-camerapos.x,
+            .y=viewn[selp].y-camerapos.y,
+            .z=viewn[selp].z-camerapos.z
         };
         planenormaltoc = rotate(planenormaltoc, cangx, cangy);
         Point3 projplanenormal = project(planenormaltoc);
@@ -530,21 +712,71 @@ void render(double deltatime) { // TODO: update to homogeneous coordinates
         }
     }
     
+    // objects.size()
+    SDL_SetRenderDrawColor(renderer,0,0,255,255);
+    SDL_RenderDebugText(renderer,WIDTH-10*(to_string(objects.size()).size()),10,(to_string(objects.size())).c_str());
+
+    // speed
+    SDL_SetRenderDrawColor(renderer,0,0,255,255);
+    SDL_RenderDebugText(renderer,0,10,("speed: "+to_string(cameraspeed)).c_str());
+
     // fps
     SDL_SetRenderDrawColor(renderer,200,200,0,255);
     SDL_RenderDebugText(renderer,WIDTH/2,10,("FPS: "+to_string(1/deltatime)).c_str());
 
     // terminal
     if(terminal) {
+        // terminal tooltip
+        terminaltooltip = getterminaltooltip(terminaltext);
+        // render tooltip
+        for(int n = 0; n < terminaltooltip.size(); n++) {
+            SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-(10*(n+2)),terminaltooltip[n].c_str());
+        }
+
+        blinkingtimerterminal+=deltatime;
+        string terminaldisplay = terminaltext+" ";
+        if(blinkingtimerterminal>=1) {
+            blinkingtimerterminal=0;
+            if(blinkterminal) {
+                blinkterminal = false;
+            } else if(!blinkterminal) {
+                blinkterminal = true;
+            }
+        }
+        if(blinkterminal) {
+            terminaldisplay.replace(terminaldisplay.size()-1-terminalpos, 1, "_");
+        }
         SDL_SetRenderDrawColor(renderer, 255,0,255,255);
-        SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-20,"terminal");
-        SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-10,terminaltext.c_str());
+        SDL_RenderDebugText(renderer,0,HEIGHT-20,"terminal");
+        SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-10,terminaldisplay.c_str());
     }
 
     SDL_RenderPresent(renderer);
 }
 
-void mainloop(double deltatime) {
-    update(deltatime);
-    render(deltatime);
+void loop1() {
+    submitcommand("clearscene", false, &objects, camerapos);
+    submitcommand("spawn tcube 1 0 50 0", false, &objects, camerapos);
+    submitcommand("spawn tcube 100 rand 1 1", false, &objects, camerapos);
+}
+
+double ltime = 0;
+double ltime2 = 0; double interval2 = 1;
+void mainloop() {
+    auto now = chrono::steady_clock::now();
+    double ctime = chrono::duration_cast<chrono::nanoseconds>(now.time_since_epoch()).count();
+    double deltatime = abs(ltime-ctime)/(1e09);
+    if(deltatime>=1/FPS && !paused) { // fps loop
+        //update(deltatime);
+        handlemov(deltatime);
+        render(deltatime);
+        ltime = ctime;
+    } else if(paused) {
+        ltime = ctime;
+    }
+    double deltatime0 = abs(ltime2-ctime)/(1e09);
+    if(deltatime0>=interval2) {
+        //loop1();
+        ltime2 = ctime;
+    }
 }

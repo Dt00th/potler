@@ -9,7 +9,7 @@
 Point3 project(Point3 p) {
     double zoffset = p.z+projd;
     //return {x:projscale*p.x/FOV/zoffset, y:projscale*p.y/FOV/zoffset, z:zoffset};
-    return {x:WIDTH/2+scale*f*p.x/zoffset, y:HEIGHT/2-scale*f*p.y/zoffset, z:p.z};
+    return {x:WIDTH/2+scale*f*p.x/zoffset, y:HEIGHT/2-scale*f*p.y/zoffset, z:p.z}; // +380
 }
 Point4 project4(Point4 p) {
     return {x:f/p.z*p.x, y:f/p.z*p.y, z:p.z, w:p.w};
@@ -154,4 +154,38 @@ vector<vector<Point3>> clipobjectagainstplane(Object object, Point3 camerapos, d
         triangles.insert(triangles.end(), triangles.begin(), triangles.end());
     }
     return triangles;
+}
+
+
+bool checkboundingobjects(Point3 predictpos1, Point3 predictpos2, double br1, double br2) {
+    Point3 delta = {
+        .x=predictpos2.x-predictpos1.x,
+        .y=predictpos2.y-predictpos1.y,
+        .z=predictpos2.z-predictpos1.z
+    };
+    double distance = sqrt(delta.x*delta.x+delta.y*delta.y+delta.z*delta.z);
+    if(distance>br1+br2) {
+        return false;
+    } else {
+        return true;
+    }
+}
+
+bool checkboundingobjects(Object obj1, Object obj2) {
+    return checkboundingobjects(obj1.pos, obj2.pos, obj1.boundingradius, obj2.boundingradius);
+}
+
+bool checkagaisntplane(Object object, Point3 camerapos, Point3 planenormal, double cangx, double cangy) {
+    Point3 robjpos = {
+        .x=object.pos.x-camerapos.x,
+        .y=object.pos.y-camerapos.y,
+        .z=object.pos.z-camerapos.z
+    };
+    robjpos = rotate(robjpos, cangx, cangy);
+    double distance=signedd(robjpos, planenormal);
+    if(distance<0&&abs(distance)>=object.boundingradius) {
+        return false;
+    } else {
+        return true;
+    }
 }

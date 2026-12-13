@@ -22,19 +22,33 @@ void startwindow() {
     SDL_SetWindowResizable(window, true);
     //SDL_ShowCursor();
     
+    // engine.start()
     start();
     // sdl loop
-    bool running = true;
-    bool paused = false;
+    running = true;
+    bool fullscreen = false;
     SDL_Event event;
     double ltime = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now().time_since_epoch()).count();
     while (running) {
         while (SDL_PollEvent(&event)) {
-            if(SDL_GetKeyboardState(NULL)[SDL_SCANCODE_Q]==true&&paused) {
-                running = false;
-            }
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
+            }
+            //if(event.type == SDL_EVENT_KEY_UP) {
+            //    cout<<SDL_GetKeyName(event.key.key)<<", ";
+            //}
+            if(event.type == SDL_EVENT_WINDOW_RESIZED) {
+                cout<<"resize ";
+                updatescreen();
+            }
+            if(event.type == SDL_EVENT_KEY_UP && event.key.key == SDLK_F11) { // toggle fullscreen
+                if(fullscreen) { // turn off fullscreen
+                    fullscreen = false;
+                    SDL_SetWindowFullscreen(window, false);
+                } else if(!fullscreen) { // turn on fullscreen
+                    fullscreen = true;
+                    SDL_SetWindowFullscreen(window, true);
+                }
             }
             if(event.type == SDL_EVENT_KEY_UP && event.key.key==SDLK_ESCAPE) {
                 if(paused) { // unpause
@@ -54,13 +68,9 @@ void startwindow() {
         }
         SDL_GetWindowSizeInPixels(window, &WIDTH, &HEIGHT);
 
-        auto now = chrono::steady_clock::now();
-        double ctime = chrono::duration_cast<chrono::nanoseconds>(now.time_since_epoch()).count();
-        if((abs(ctime-ltime)/1000000000)>=1/FPS && !paused) {
-            mainloop((abs(ctime-ltime))/1000000000);
-            ltime = ctime;
-        }
+        //mainloop
+        mainloop();
     }
-    SDL_DestroyWindow(window);
+    SDL_DestroyWindow(window);  
     SDL_Quit();
 }

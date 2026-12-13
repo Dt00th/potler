@@ -6,6 +6,7 @@
 #include <vector>
 #include <iostream>
 #include <fstream>
+#include <filesystem>
 #include <chrono>
 #include <math.h>
 #include <random>
@@ -13,10 +14,26 @@
 #include "main.h"
 #include "window.h"
 using namespace std;
+namespace fs = std::filesystem;
 
+string objpath = "assets/objects/";
+string objext = ".obj";
 
-int readfile(string path, Object* destobj) {
-    ifstream file(path);
+vector<string> findobjs() {
+    vector<string> list;
+    for(const auto & entry : fs::directory_iterator(objpath)) {
+        if(entry.is_regular_file()) {
+            string fn = entry.path().string();
+            fn.erase(0, objpath.size());
+            fn.erase(fn.size()-objext.size(), objext.size());
+            list.push_back(fn);\
+        }
+    }
+    return list;
+}
+
+int readobj(string path, Object* destobj, double size) {
+    ifstream file(objpath+path+objext);
     string text;
     //cout<<text.size()<<endl;
     string mode = "";
@@ -39,13 +56,13 @@ int readfile(string path, Object* destobj) {
             if(mode=="v" && text[j]!='v') {
                 if(text[j]==' ') {
                     if(i==0) { 
-                        vertex.x = (stod(value));
+                        vertex.x = (stod(value))*size;
                         value="";
                     } else if(i==1) { 
-                        vertex.y = (stod(value));
+                        vertex.y = (stod(value))*size;
                         value="";
                     } else if(i==2) { 
-                        vertex.z = (stod(value));
+                        vertex.z = (stod(value))*size;
                         object.vertices.push_back(vertex);
                         value="";
                     }
@@ -76,6 +93,7 @@ int readfile(string path, Object* destobj) {
     file.close();
     return 0;
 }
+
 void printobject(Object object) {
     for(int i = 0; i < object.vertices.size();i++) {
         cout<<"v "<<object.vertices[i].x<<" "<<object.vertices[i].y<<" "<<object.vertices[i].z<<" \n";

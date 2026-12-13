@@ -1,6 +1,13 @@
+#include "math_utils.h"
 using namespace std;
 
 inline bool terminal = false;
+
+void makenormals();
+
+void updatescreen();
+
+void genplane(Object* destobj, double width, double height, double xang, double yang);
 
 void update(double deltatime);
 
@@ -12,4 +19,4 @@ void init();
 
 void start();
 
-void mainloop(double deltatime);
+void mainloop();

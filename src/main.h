@@ -5,4 +5,6 @@
 #include <fstream>
 using namespace std;
 
-int readfile(string path, Object* destobj);
+vector<string> findobjs();
+
+int readobj(string path, Object* destobj, double size);

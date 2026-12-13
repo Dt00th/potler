@@ -94,6 +94,10 @@ bool satcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis) {
         return false;
     } else if(projvertices1[maxind1]>=projvertices2[minind2] && projvertices1[minind1]<=projvertices2[maxind2]) { // projobj2 is ahead
         return false;
+    } else if(projvertices1[minind1]>=projvertices2[minind2] && projvertices1[minind1]<=projvertices2[maxind2] && projvertices1[maxind1]<=projvertices2[maxind2]) { // projobj1 is inside projobj2
+        return false;
+    } else if(projvertices2[minind2]>=projvertices1[minind1] && projvertices2[minind2]<=projvertices1[maxind1] && projvertices2[maxind2]<=projvertices1[maxind1]) { // projobj2 is inside projobj1
+        return false;
     } else {
         return true;
     }
