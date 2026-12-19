@@ -16,14 +16,14 @@
 using namespace std;
 
 // settings
-bool collisionenabled = false;
+bool collisionenabled = true;
 // visibility settings
 float dvsize = 160.0f;
 bool vischeck = false;
 bool drawv = false;
 bool drawmidd = false;
 bool rendernorm = false;
-bool renderedges = true;
+bool renderedges = false;
 bool renderfaces = true;
 bool flatshading = true;
 bool renderlightv = false;
@@ -116,6 +116,21 @@ void addobj(string objname) {
     makenormals();
 }
 
+void loaddefaultscene() {
+    Object obj0;
+    readobj("cube",&obj0, 1);
+    obj0.pos = {0,0,-2};
+    obj0.gravity = false;
+    Object obj1;
+    readobj("cube",&obj1, 1);
+    obj1.pos = {0,0,2};
+    obj1.gravity = false;
+
+    objects.push_back(obj0);
+    objects.push_back(obj1);
+    makenormals();
+}
+
 void loadrendertestscene() {
     Object obj;
     obj.pos = {0,0,0};
@@ -127,48 +142,50 @@ void loadrendertestscene() {
 }
 
 void loadcoltestscene() {
+    // objs clear
     objects = {};
-    //random
-    srand(time(0));
-
-    // obj declaration
+    
     // walls
     double wallw = .5e2; double wallh = .25e2;
     wallw = .25e2; wallh = wallw/2;
     Object wall0;
     genplane(&wall0, wallw, wallh, 0, 0);
-    wall0.moveable = false;
     wall0.pos = {0,0,-wallw/2};
-    Object wall1 = wall0;
+    Object wall1;
+    genplane(&wall1, wallw, wallh, 0, pi);
     wall1.pos = {0,0,wallw/2};
     Object wall2;
     genplane(&wall2, wallw, wallh, 0, hpi);
-    wall2.moveable = false;
     wall2.pos = {wallw/2, 0, 0};
-    Object wall3 = wall2;
-    wall2.pos = {-wallw/2, 0, 0};
+    Object wall3;
+    genplane(&wall3, wallw, wallh, 0, hpi+pi);
+    wall3.pos = {-wallw/2, 0, 0};
+
+    wall0.moveable = false; wall1.moveable = false; wall2.moveable = false; wall3.moveable = false;
     // ground
     Object ground;
     genplane(&ground, wallw, wallw, hpi,0);
     ground.moveable = false;
     ground.pos = {0,-wallh/2,0};
+
+    // objects
     Object obj1;
     readobj("cube",&obj1, 1);
     obj1.m = 1;
-    obj1.pos={0,0,4};
+    obj1.pos={.x=0,.y=0,.z=2};
     obj1.xangle = 0; obj1.yangle = 0;
-    obj1.xanglev=0; obj1.yanglev=0;
+    obj1.xanglev = 0; obj1.yanglev = 0;
     Object obj2;
     readobj("cube",&obj2, 1);
     obj2.m = 1;
-    obj2.pos={.x=0,.y=0,.z=0};
+    obj2.pos={.x=0,.y=0,.z=-2};
     obj2.xangle = 0; obj2.yangle = 0;
-    obj2.xanglev=0;obj2.yanglev=-0;
+    obj2.xanglev = 0; obj2.yanglev = 0;
 
-    double speed = 15;
-    double shootangleamp = hpi;
-    double theta1 = -fmod(rand(),shootangleamp);
-    double theta2 = fmod(rand(),shootangleamp);
+    double speed = 30;
+    double shootangleamp = pi;
+    double theta1 = -shootangleamp/2+fmod(rand(),shootangleamp)-hpi;
+    double theta2 = -shootangleamp/2+fmod(rand(),shootangleamp)+hpi;
     obj1.v= {
         .x=cos(theta1)*speed,
         .y=0,
@@ -179,13 +196,13 @@ void loadcoltestscene() {
         .y=0,
         .z=sin(theta2)*speed
     };
-    //speed = 1;
-    //obj1.v={0,0,-speed};
-    //obj2.v={0,0,speed};
+    speed = 5;
+    //obj1.v={.x=0,.y=0,.z=-speed};
+    //obj2.v={.x=0,.y=0,.z=speed};
     //obj1.v = {0,0,0};
     //obj1.yanglev = 1;
     //obj1.pos={.x=0,.y=0,.z=0};
-    obj1.v={0,0,0};obj2.v={0,0,0};
+    //obj1.v={0,0,0};obj2.v={0,0,0};
     //obj1.xangle=std::numbers::pi/3;
 
     // add objects
@@ -196,7 +213,7 @@ void loadcoltestscene() {
     objects.push_back(wall1);
     objects.push_back(wall2);
     objects.push_back(wall3);
-    //addt();
+    // make normals
     makenormals();
 }
 
@@ -210,10 +227,12 @@ void loadcliptestscene() {
 
 void updatescreen() {
     SDL_GetWindowSizeInPixels(window, &WIDTH, &HEIGHT);
-    double la = WIDTH/scale; double lb = HEIGHT/scale;
-    f = la/(2*tan(FOV/2*((pi)/180))); // define f from fov
-    double cosa = f/sqrt(f*f+la*la); double sina = la/sqrt(f*f+la*la);
+    double la = WIDTH/2*scale; double lb = HEIGHT/2*scale;
+    double tana = tan(FOV/2*((pi)/180));
+    f = la/tana;
+    double cosa = cos(FOV/2*((pi)/180)); double sina = sin(FOV/2*((pi)/180));
     double cosb = f/sqrt(f*f+lb*lb); double sinb = lb/sqrt(f*f+lb*lb);
+    
     viewn[0] = {
         .x=cosa,
         .y=0,
@@ -239,14 +258,15 @@ void updatescreen() {
 // prepare scene
 void init() {
     objects = {};
+    loaddefaultscene();
     //loadcliptestscene();
     //loadcoltestscene();
-    loadrendertestscene();
+    //loadrendertestscene();
 }
 
 void start() {
     updatescreen();
-    camerapos = {.x=0,.y=.5,.z=-3};
+    camerapos = {.x=0,.y=0,.z=-3};
     init();
 }
 
@@ -300,7 +320,7 @@ void handlemov(double deltatime) {
             pf.x += camerapos.x;
             pf.y += camerapos.y;
             pf.z += camerapos.z;
-            double grabf = (1e4);
+            double grabf = (4e5);
             objects[0].v = {
                 .x=(pf.x-lastgrabpos.x)*deltatime*grabf,
                 .y=(pf.y-lastgrabpos.y)*deltatime*grabf,
@@ -433,20 +453,28 @@ void handlekeys(SDL_Event event) {
             cangx+=-event.motion.yrel*mf;
         }
         if(event.type == SDL_EVENT_MOUSE_WHEEL) { // speed control
-            double mf = 10;
-            if(cameraspeed+event.wheel.y*mf>1) {
-                cameraspeed+=event.wheel.y*mf;
+            double mf = .1;
+            if(cameraspeed*(1+event.wheel.y*mf)>1) {
+                cameraspeed*=(1+event.wheel.y*mf);
             }
         }
     }
 }
 
-double heatloss = 1;
+double heatloss = .6;
 void update(double deltatime) {
     // gravity
     //objects[0].v.y+=-9.8*deltatime;
 
     // update objects
+    for(int n = 0; n < objects.size(); n++) {
+        if(objects[n].moveable) {
+            if(objects[n].gravity) {
+                objects[n].v.y+=-9.8*deltatime;
+            }
+            objects[n].xanglev*=.99; objects[n].yanglev*=.99; // air friction
+        }
+    }
     for(int n = 0; n < objects.size(); n++) { // for every obj
         // TODO: collision resolution with angular momentum; energy loss
         // predict verticesn
@@ -489,7 +517,10 @@ void update(double deltatime) {
                     bool collision = true;
                     bool sat;
                     // collision detection
+                    double distance=1e6; // object distance in axis
                     Point3 rrn; // axis of collision (impacted face normal)
+                    int ln=0;
+                    int li=0;
                     for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal of n
                         // for each face normal of obj[n]
                         Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle+objects[i].xanglev*deltatime, objects[n].yangle+objects[n].xanglev*deltatime);
@@ -497,7 +528,12 @@ void update(double deltatime) {
                         if(sat) {
                             collision = false;
                         } else {
-                            rrn  = rn;
+                            double d = abs(getdsatcheck(predictverticesn, predictverticesi, rn));
+                            if(distance>d) {
+                                rrn = rn;
+                                distance = d;
+                                ln = j;
+                            }
                         }
                         // for each face edge of obj[n] // FIXME: edge-cross-product collison detection
                         //Point3 v0n = rotate(objects[n].vertices[objects[n].edges[j][0]], objects[n].xangle, objects[n].yangle);
@@ -536,11 +572,16 @@ void update(double deltatime) {
                     }
                     for(int j = 0; j < objects[i].edges.size();j++) { // for each face normal of i
                         Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle+objects[i].xanglev*deltatime, objects[i].yangle+objects[i].yanglev*deltatime);
-                        sat = satcheck(objects[i], objects[n], rn);
+                        sat = satcheck(predictverticesi, predictverticesn, rn);
                         if(sat) {
                             collision = false;
                         } else {
-                            rrn  = rn;
+                            double d = abs(getdsatcheck(predictverticesn, predictverticesi, rn));
+                            if(distance>d) {
+                                rrn = rn;
+                                distance = d;
+                                ln = j;
+                            }
                         }
                     }
                     //rrn = {
@@ -552,13 +593,14 @@ void update(double deltatime) {
                     rrn.x/=rrnlen;rrn.y/=rrnlen;rrn.z/=rrnlen;
                     // collision resolution
                     if(collisionenabled) {
-                        if(collision && rrn.x) {
+                        //cout<<"collision ";
+                        if(collision) {
                             if(objects[n].moveable && objects[i].moveable) {
                                 //cout<<"object collison ";
                                 double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
                                 double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
                                 double vif = (objects[n].m*(2*vni-vii)+objects[i].m*vii)/(objects[n].m+objects[i].m);
-                                double vnf = vii+vif - vni;
+                                double vnf = vii+vif-vni;
                                 objects[i].v = {
                                     .x=objects[i].v.x-rrn.x*vii+rrn.x*vif,
                                     .y=objects[i].v.y-rrn.y*vii+rrn.y*vif,
@@ -569,6 +611,9 @@ void update(double deltatime) {
                                     .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
                                     .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
                                 };
+                                if(isnan(vni)) {
+                                    cout<<"";
+                                }
                             } else if(!objects[n].moveable && objects[i].moveable) {
                                 //cout<<"wall collision ";
                                 double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
@@ -605,8 +650,8 @@ void update(double deltatime) {
                                 // do nothing
                             }
                         }
-                    } else if(!collisionenabled && collision && (objects[n].moveable||objects[i].moveable)) {
-                        //cout<<"collision ";
+                    } else if(!collisionenabled && collision && (objects[n].moveable&&objects[i].moveable)) {
+                        cout<<"collision ";
                     }
                 }
             }
@@ -648,6 +693,7 @@ void render(double deltatime) {
                     .z=object.pos.z+rmidd.z-camerapos.z
                 };
                 rmidd = rotate(rmidd, cangx, cangy);
+                Point3 projmidd = project(rmidd);
                 Point3 rnorm = rotate(object.normalv[i], object.xangle, object.yangle);
                 rnorms.push_back(rnorm);
                 Point3 relnorm = rotate(rnorm, cangx, cangy);
@@ -692,6 +738,7 @@ void render(double deltatime) {
                             //cf-=fmod(cf, 1);
                         }
                         SDLTriangle t = {
+                            .z = rmidd.z,
                             .points = sdlpoints,
                             .color = {cf*1,cf*0,cf*0,255}
                         };
@@ -723,6 +770,8 @@ void render(double deltatime) {
             }
         }
     }
+    // sort triangles
+    //finalsdltriangles = depthsort(finalsdltriangles);
     // render clipped sdl triangles
     for(int n = 0; n < finalsdltriangles.size(); n++) {
         if(renderfaces) {
@@ -754,6 +803,13 @@ void render(double deltatime) {
     // fps
     SDL_SetRenderDrawColor(renderer,200,200,0,255);
     SDL_RenderDebugText(renderer,WIDTH/2,10,("FPS: "+to_string(1/deltatime)).c_str());
+
+    // debug
+    SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
+    for(int n = 0; n < 2; n++) {
+        double v = sqrt(objects[n].v.x*objects[n].v.x+objects[n].v.y*objects[n].v.y+objects[n].v.z*objects[n].v.z);
+        SDL_RenderDebugText(renderer,0,10*(n+2),(to_string(v)).c_str());
+    }
 
     // terminal
     if(terminal) {
@@ -791,12 +847,14 @@ void loop1() {
     submitcommand("spawn cube 100 rand 1 1", false, &objects, camerapos);
 }
 
-double ltime = 0;
 double ltime2 = 0; double interval2 = 1;
-void mainloop() {
+void mainloop() { // add function scheduling
     auto now = chrono::steady_clock::now();
     double ctime = chrono::duration_cast<chrono::nanoseconds>(now.time_since_epoch()).count();
     double deltatime = abs(ltime-ctime)/(1e09);
+    if(deltatime>1e2) {
+        deltatime = 0;
+    }
     if(deltatime>=1/FPS && !paused) { // fps loop
         update(deltatime);
         handlemov(deltatime);

@@ -28,7 +28,7 @@ void startwindow() {
     running = true;
     bool fullscreen = false;
     SDL_Event event;
-    double ltime = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now().time_since_epoch()).count();
+    ltime = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now().time_since_epoch()).count();
     while (running) {
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT) {
@@ -37,6 +37,9 @@ void startwindow() {
             //if(event.type == SDL_EVENT_KEY_UP) {
             //    cout<<SDL_GetKeyName(event.key.key)<<", ";
             //}
+            if(event.type == SDL_EVENT_KEY_UP && paused && event.key.key == SDLK_Q) {
+                running = false;
+            }
             if(event.type == SDL_EVENT_WINDOW_RESIZED) {
                 cout<<"resize ";
                 updatescreen();

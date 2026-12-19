@@ -2,6 +2,7 @@
 using namespace std;
 
 inline bool terminal = false;
+inline double ltime;
 
 void makenormals();
 

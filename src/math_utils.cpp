@@ -4,7 +4,9 @@
 #include <vector>
 #include <array>
 #include <math.h>
+#include <iostream>
 #include "window.h"
+using namespace std;
 
 Point3 project(Point3 p) {
     double zoffset = p.z+projd;
@@ -190,6 +192,43 @@ bool checkagaisntplane(Object object, Point3 camerapos, Point3 planenormal, doub
     }
 }
 
-vector<vector<SDL_FPoint>> depthsort(vector<vector<SDL_FPoint>> triangles) {
-    
+vector<SDLTriangle> depthsort(vector<SDLTriangle> triangles) {
+    vector<SDLTriangle> newtriangles;
+    bool sort = true;
+    int i = 0; // for triangles
+    if(triangles.size()==0) {
+        return {};
+    }
+    while(sort) {
+        int j = 0; // index to insert triangle to newtriangles
+        if(i>=triangles.size()-1) {
+            sort = false;
+            break;
+        }
+        // check if fully ordered
+        if(i == triangles.size()-1) {
+            for(int n = 0; n < newtriangles.size(); n++) {
+                if(newtriangles[n+1].z<=newtriangles[n].z) {
+
+                } else {
+                    sort = false;
+                    break;
+                }
+            }
+        }
+        if(newtriangles.size()>0) {
+            for(int n = 0; n < newtriangles.size()-1; n++) { // for newtriangles
+                cout<<"ind: "<<n<<"\n";
+                cout<<newtriangles[n].z<<"\n";
+                cout<<"newind: "<<i<<"\n";
+                cout<<triangles[i].z<<"\n";
+                if(triangles[i].z<=newtriangles[n].z) {
+                    j = n;
+                }
+            }
+        }
+        newtriangles.insert(newtriangles.begin()+j, triangles[i]);
+        i++;
+    }
+    return newtriangles;
 }

@@ -26,7 +26,7 @@ struct Object {
     double xangle=0; double yangle=0;
     double xanglev=0; double yanglev=0;
     vector<Point3> vertices;
-    double boundingradius;
+    double boundingradius = 1;
     vector<vector<int>> edges;
     vector<Point3> normalv;
     vector<Point3> midd;
@@ -35,8 +35,10 @@ struct Object {
     Point3 a = {0,0,0};
     double m = 1;
     bool moveable = true;
+    bool gravity = true;
 };
 struct SDLTriangle {
+    double z;
     vector<SDL_FPoint> points;
     SDL_FColor color;
 };
@@ -50,4 +52,4 @@ vector<vector<Point3>> clipobjectagainstplane(Object object, Point3 camerapos, d
 bool checkboundingobjects(Point3 predictpos1, Point3 predictpos2, double br1, double br2);
 bool checkboundingobjects(Object obj1, Object obj2);
 bool checkagaisntplane(Object object, Point3 camerapos, Point3 planenormal, double cangx, double cangy);
-vector<vector<SDL_FPoint>> depthsort(vector<vector<SDL_FPoint>> triangles);
+vector<SDLTriangle> depthsort(vector<SDLTriangle> triangles);
