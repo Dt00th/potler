@@ -13,7 +13,7 @@ Point3 project(Point3 p) {
     //return {x:projscale*p.x/FOV/zoffset, y:projscale*p.y/FOV/zoffset, z:zoffset};
     return {x:WIDTH/2+scale*f*p.x/zoffset, y:HEIGHT/2-scale*f*p.y/zoffset, z:p.z}; // +380
 }
-Point4 project4(Point4 p) {
+vec4 project4(vec4 p) {
     return {x:f/p.z*p.x, y:f/p.z*p.y, z:p.z, w:p.w};
 }
 
@@ -36,8 +36,8 @@ Point3 rotate(Point3 p, double anglex, double angley) {
     return r;
 }
 
-Point4 rotate4(Point4 p, double anglex, double angley) {
-    Point4 r = {.x=0,.y=0,.z=0,.w=1};
+vec4 rotate4(vec4 p, double anglex, double angley) {
+    vec4 r = {.x=0,.y=0,.z=0,.w=1};
     double cosx = cos(anglex);double sinx = sin(anglex);
     double cosy = cos(angley);double siny = sin(angley);
     r.x=p.x*cosy-p.z*siny;
@@ -231,4 +231,51 @@ vector<SDLTriangle> depthsort(vector<SDLTriangle> triangles) {
         i++;
     }
     return newtriangles;
+}
+
+
+Point3 rotateobjp(Point3 p, Point3 R[3]) {
+    Point3 rf = {
+        .x=R[0].x*p.x+R[0].y*p.y+R[0].z*p.z,
+        .y=R[1].x*p.x+R[1].y*p.y+R[1].z*p.z,
+        .z=R[2].x*p.x+R[2].y*p.y+R[2].z*p.z
+    };
+    return rf;
+}
+
+double getRdet(Point3 R[3]) {
+    double det = R[0].x*(R[1].y*R[2].z-R[2].y*R[2].z)-
+                 R[0].y*(R[0].y*R[2].z-R[2].y*R[0].z)+
+                 R[0].z*(R[0].y*R[1].z-R[1].y*R[0].z);
+    return det;
+}
+
+Point3 rotateobjpquat(Point3 p3, vec4 q) {
+    vec4 p = {
+        .x = p3.x,
+        .y = p3.y,
+        .z = p3.z,
+        .w = 0
+    };
+    double xf = p.x*(1-2*q.y*q.y-2*q.z*q.z)+p.y*(2*q.x*q.y-2*q.w*q.z)+p.z*(2*q.x*q.z+2*q.w*q.y);
+    double yf = p.x*(2*q.x*q.y+2*q.w*q.z)+p.y*(1-2*q.x*q.x-2*q.z*q.z)+p.z*(2*q.y*q.z-2*q.w*q.x);
+    double zf = p.x*(2*q.x*q.z-2*q.w*q.y)+p.y*(2*q.y*q.z+2*q.w*q.x)+p.z*(1-2*q.x*q.x-2*q.y*q.y);
+    Point3 pf = {
+        .x = xf,
+        .y = yf,
+        .z = zf
+    };
+    return (pf);
+}
+
+Point3 fproject(Object obj, Point3 p, Point3 camerapos, double cangx, double cangy) {
+    Point3 pselfrot = rotateobjpquat(p, obj.omega);
+    Point3 preltocamera = {
+        .x = obj.pos.x+pselfrot.x-camerapos.x,
+        .y = obj.pos.y+pselfrot.y-camerapos.y,
+        .z = obj.pos.z+pselfrot.z-camerapos.z
+    };
+    Point3 protfromcamera = rotate(preltocamera, cangx, cangy);
+    Point3 projp = project(protfromcamera);
+    return projp;
 }

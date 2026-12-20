@@ -16,15 +16,15 @@
 using namespace std;
 
 // settings
-bool collisionenabled = true;
+bool collisionenabled = false;
 // visibility settings
 float dvsize = 160.0f;
 bool vischeck = false;
 bool drawv = false;
 bool drawmidd = false;
 bool rendernorm = false;
-bool renderedges = false;
-bool renderfaces = true;
+bool renderedges = true;
+bool renderfaces = false;
 bool flatshading = true;
 bool renderlightv = false;
 bool showind = true;
@@ -71,6 +71,21 @@ void makenormals() {
             }
         }
         objects[j].boundingradius = boundingradius;
+
+        //double angle = pi/3;
+        //Point3 u = {
+        //    .x = 0,
+        //    .y = 1,
+        //    .z = 0
+        //};
+        //double ulen = sqrt(u.x*u.x+u.y*u.y+u.z*u.z);
+        //u.x/=ulen; u.y/=ulen; u.z/=ulen;
+        //objects[j].omega = {
+        //    .x = sin(angle/2)*u.x,
+        //    .y = sin(angle/2)*u.y,
+        //    .z = sin(angle/2)*u.z,
+        //    .w = cos(angle/2)
+        //};
     }
 }
 
@@ -119,7 +134,7 @@ void addobj(string objname) {
 void loaddefaultscene() {
     Object obj0;
     readobj("cube",&obj0, 1);
-    obj0.pos = {0,0,-2};
+    obj0.pos = {0,0,0};
     obj0.gravity = false;
     Object obj1;
     readobj("cube",&obj1, 1);
@@ -127,7 +142,7 @@ void loaddefaultscene() {
     obj1.gravity = false;
 
     objects.push_back(obj0);
-    objects.push_back(obj1);
+    //objects.push_back(obj1);
     makenormals();
 }
 
@@ -662,12 +677,14 @@ void update(double deltatime) {
         // rotate objects
         objects[n].xangle+=objects[n].xanglev*deltatime;
         objects[n].yangle+=objects[n].yanglev*deltatime;
+        // rotate objects quaternions
+        
     }
 
     camerapos.x+=camerav.x*deltatime;camerapos.y+=camerav.y*deltatime;camerapos.z+=camerav.z*deltatime;
 }
 
-// TODO: implement depth sort; update to homogeneous coordinates(late)
+// TODO: implement depth shader; update to homogeneous coordinates(late)
 void render(double deltatime) {
     SDL_SetRenderDrawColor(renderer, 0,0,0,255);
     SDL_RenderClear(renderer);
@@ -692,7 +709,8 @@ void render(double deltatime) {
                     .y=object.pos.y+rmidd.y-camerapos.y,
                     .z=object.pos.z+rmidd.z-camerapos.z
                 };
-                rmidd = rotate(rmidd, cangx, cangy);
+                rmidd = rotateobjpquat(rmidd, object.omega);
+                //rmidd = rotate(rmidd, cangx, cangy);
                 Point3 projmidd = project(rmidd);
                 Point3 rnorm = rotate(object.normalv[i], object.xangle, object.yangle);
                 rnorms.push_back(rnorm);
@@ -709,7 +727,7 @@ void render(double deltatime) {
                     for(int j = 0; j < object.edges[i].size(); j++) { // for vertex pointer
                         Point3 p = object.vertices[object.edges[i][j]];
                         // transform from geometry
-                        p = rotate(p, object.xangle, object.yangle);
+                        p = rotateobjpquat(p, object.omega);
                         p.x+=object.pos.x-camerapos.x;p.y+=object.pos.y-camerapos.y;p.z+=object.pos.z-camerapos.z;
                         p = rotate(p, cangx, cangy);
                         newface.emplace_back(p);
@@ -806,7 +824,7 @@ void render(double deltatime) {
 
     // debug
     SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
-    for(int n = 0; n < 2; n++) {
+    for(int n = 0; n < fmod(2, objects.size()); n++) {
         double v = sqrt(objects[n].v.x*objects[n].v.x+objects[n].v.y*objects[n].v.y+objects[n].v.z*objects[n].v.z);
         SDL_RenderDebugText(renderer,0,10*(n+2),(to_string(v)).c_str());
     }

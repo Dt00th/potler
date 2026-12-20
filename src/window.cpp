@@ -53,7 +53,7 @@ void startwindow() {
                     SDL_SetWindowFullscreen(window, true);
                 }
             }
-            if(event.type == SDL_EVENT_KEY_UP && event.key.key==SDLK_ESCAPE) {
+            if(event.type == SDL_EVENT_KEY_UP && event.key.key==SDLK_ESCAPE) { // toggle pause
                 if(paused) { // unpause
                     SDL_RenderClear(renderer);
                     SDL_SetWindowRelativeMouseMode(window, true);
