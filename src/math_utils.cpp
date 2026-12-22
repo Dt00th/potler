@@ -8,7 +8,7 @@
 #include "window.h"
 using namespace std;
 
-Point3 project(Point3 p) {
+vec3 project(vec3 p) {
     double zoffset = p.z+projd;
     //return {x:projscale*p.x/FOV/zoffset, y:projscale*p.y/FOV/zoffset, z:zoffset};
     return {x:WIDTH/2+scale*f*p.x/zoffset, y:HEIGHT/2-scale*f*p.y/zoffset, z:p.z}; // +380
@@ -17,8 +17,8 @@ vec4 project4(vec4 p) {
     return {x:f/p.z*p.x, y:f/p.z*p.y, z:p.z, w:p.w};
 }
 
-Point3 rotate(Point3 p, double anglex, double angley) {
-    Point3 r = {.x=0,.y=0,.z=0};
+vec3 rotate(vec3 p, double anglex, double angley) {
+    vec3 r = {.x=0,.y=0,.z=0};
     double cosx = cos(anglex);double sinx = sin(anglex);
     double cosy = cos(angley);double siny = sin(angley);
     double x1 = p.x*cosy-p.z*siny;
@@ -36,17 +36,6 @@ Point3 rotate(Point3 p, double anglex, double angley) {
     return r;
 }
 
-vec4 rotate4(vec4 p, double anglex, double angley) {
-    vec4 r = {.x=0,.y=0,.z=0,.w=1};
-    double cosx = cos(anglex);double sinx = sin(anglex);
-    double cosy = cos(angley);double siny = sin(angley);
-    r.x=p.x*cosy-p.z*siny;
-    r.y=p.y*cosx-p.x*siny*sinx-p.z*cosy*sinx;
-    r.z=p.y*sinx+p.x*siny*cosx+p.z*cosy*cosx;
-    r.w =p.w;
-    return r;
-}
-
 vector<array<SDL_FPoint,3>> gennewt(vector<SDL_FPoint> poly) {
     vector<array<SDL_FPoint,3>> newpolys;
     SDL_FPoint p0 = poly[0];
@@ -59,11 +48,11 @@ vector<array<SDL_FPoint,3>> gennewt(vector<SDL_FPoint> poly) {
     }
     return newpolys;
 }
-vector<vector<Point3>> gennewt(vector<Point3> poly) {
-    vector<vector<Point3>> newpolys;
-    Point3 p0 = poly[0];
+vector<vector<vec3>> gennewt(vector<vec3> poly) {
+    vector<vector<vec3>> newpolys;
+    vec3 p0 = poly[0];
     for(int n = 1; n < poly.size()-1; n++) {
-        vector<Point3> newpoly;
+        vector<vec3> newpoly;
         newpoly[0] = p0;
         newpoly[1] = poly[n];
         newpoly[2] = poly[n+1];
@@ -72,14 +61,14 @@ vector<vector<Point3>> gennewt(vector<Point3> poly) {
     return newpolys;
 }
 
-Point3 intersection(Point3 p0, Point3 p1, Point3 planenormal) {
-    Point3 delta = {
+vec3 intersection(vec3 p0, vec3 p1, vec3 planenormal) {
+    vec3 delta = {
         .x=p1.x-p0.x,
         .y=p1.y-p0.y,
         .z=p1.z-p0.z
     };
     double t = -(planenormal.x*p0.x+planenormal.y*p0.y+planenormal.z*p0.z)/(planenormal.x*delta.x+planenormal.y*delta.y+planenormal.z*delta.z);
-    Point3 Q = {
+    vec3 Q = {
         .x=p0.x+t*delta.x,
         .y=p0.y+t*delta.y,
         .z=p0.z+t*delta.z
@@ -87,11 +76,11 @@ Point3 intersection(Point3 p0, Point3 p1, Point3 planenormal) {
     return Q;
 }
 
-double signedd(Point3 p, Point3 planenormal) {
+double signedd(vec3 p, vec3 planenormal) {
     return p.x*planenormal.x+p.y*planenormal.y+p.z*planenormal.z;
 }
 
-vector<vector<Point3>> cliptriangle(vector<Point3> p, Point3 planenormal) {
+vector<vector<vec3>> cliptriangle(vector<vec3> p, vec3 planenormal) {
     double d[3];
     d[0] = signedd(p[0], planenormal);
     d[1] = signedd(p[1], planenormal);
@@ -111,26 +100,26 @@ vector<vector<Point3>> cliptriangle(vector<Point3> p, Point3 planenormal) {
     } else if(dout.size()==3) { // all are out
         return {};
     } else if(dout.size()==2) { // only one is in
-        Point3 A = p[din[0]];
-        Point3 B = p[dout[0]];
-        Point3 C = p[dout[1]];
-        Point3 Bf = intersection(A, B, planenormal);
-        Point3 Cf = intersection(A, C, planenormal);
+        vec3 A = p[din[0]];
+        vec3 B = p[dout[0]];
+        vec3 C = p[dout[1]];
+        vec3 Bf = intersection(A, B, planenormal);
+        vec3 Cf = intersection(A, C, planenormal);
         return {{A, Bf, Cf}};
     } else { // only one is out
-        Point3 C = p[dout[0]];
-        Point3 A = p[din[0]];
-        Point3 B = p[din[1]];
-        Point3 Af = intersection(C, A, planenormal);
-        Point3 Bf = intersection(C, B, planenormal);
+        vec3 C = p[dout[0]];
+        vec3 A = p[din[0]];
+        vec3 B = p[din[1]];
+        vec3 Af = intersection(C, A, planenormal);
+        vec3 Bf = intersection(C, B, planenormal);
         return {{A, B, Af}, {Af, B, Bf}};
     }
 }
 
-vector<vector<Point3>> cliptrianglesagaisntplane(vector<vector<Point3>> triangles, Point3 planenormal) { // TODO: Update to SDL_FPoint and maybe to Point4
-    vector<vector<Point3>> clippedtriangles = {};
+vector<vector<vec3>> cliptrianglesagaisntplane(vector<vector<vec3>> triangles, vec3 planenormal) { // TODO: Update to SDL_FPoint and maybe to Point4
+    vector<vector<vec3>> clippedtriangles = {};
     for(int n = 0; n < triangles.size(); n++) { // TODO: triangle discard optimization
-        vector<vector<Point3>> newclippedtriangles = cliptriangle(triangles[n], planenormal);
+        vector<vector<vec3>> newclippedtriangles = cliptriangle(triangles[n], planenormal);
         for(int i = 0; i < newclippedtriangles.size(); i++) {
             clippedtriangles.push_back(newclippedtriangles[i]);
         }
@@ -138,13 +127,13 @@ vector<vector<Point3>> cliptrianglesagaisntplane(vector<vector<Point3>> triangle
     return clippedtriangles;
 }
 
-vector<vector<Point3>> clipobjectagainstplane(Object object, Point3 camerapos, double cangx, double cangy, Point3 planenormal) {
-    vector<vector<Point3>> triangles;
+vector<vector<vec3>> clipobjectagainstplane(Object object, vec3 camerapos, double cangx, double cangy, vec3 planenormal) {
+    vector<vector<vec3>> triangles;
     for(int n = 0; n < object.edges.size(); n++) { // for polygon
-        vector<Point3> triangle;
+        vector<vec3> triangle;
         for(int i = 0; i < object.edges[n].size();i++) { // for vertex
             int vertind = object.edges[n][i];
-            Point3 vertex = {
+            vec3 vertex = {
                 .x=object.pos.x+object.vertices[vertind].x-camerapos.x,
                 .y=object.pos.y+object.vertices[vertind].y-camerapos.y,
                 .z=object.pos.z+object.vertices[vertind].z-camerapos.z
@@ -159,8 +148,8 @@ vector<vector<Point3>> clipobjectagainstplane(Object object, Point3 camerapos, d
 }
 
 
-bool checkboundingobjects(Point3 predictpos1, Point3 predictpos2, double br1, double br2) {
-    Point3 delta = {
+bool checkboundingobjects(vec3 predictpos1, vec3 predictpos2, double br1, double br2) {
+    vec3 delta = {
         .x=predictpos2.x-predictpos1.x,
         .y=predictpos2.y-predictpos1.y,
         .z=predictpos2.z-predictpos1.z
@@ -177,13 +166,13 @@ bool checkboundingobjects(Object obj1, Object obj2) {
     return checkboundingobjects(obj1.pos, obj2.pos, obj1.boundingradius, obj2.boundingradius);
 }
 
-bool checkagaisntplane(Object object, Point3 camerapos, Point3 planenormal, double cangx, double cangy) {
-    Point3 robjpos = {
+bool checkagaisntplane(Object object, vec3 camerapos, vec3 planenormal, vec4 cameraorientation) {
+    vec3 robjpos = {
         .x=object.pos.x-camerapos.x,
         .y=object.pos.y-camerapos.y,
         .z=object.pos.z-camerapos.z
     };
-    robjpos = rotate(robjpos, cangx, cangy);
+    robjpos = rotatepquat(robjpos, cameraorientation);
     double distance=signedd(robjpos, planenormal);
     if(distance<0&&abs(distance)>=object.boundingradius) {
         return false;
@@ -234,23 +223,7 @@ vector<SDLTriangle> depthsort(vector<SDLTriangle> triangles) {
 }
 
 
-Point3 rotateobjp(Point3 p, Point3 R[3]) {
-    Point3 rf = {
-        .x=R[0].x*p.x+R[0].y*p.y+R[0].z*p.z,
-        .y=R[1].x*p.x+R[1].y*p.y+R[1].z*p.z,
-        .z=R[2].x*p.x+R[2].y*p.y+R[2].z*p.z
-    };
-    return rf;
-}
-
-double getRdet(Point3 R[3]) {
-    double det = R[0].x*(R[1].y*R[2].z-R[2].y*R[2].z)-
-                 R[0].y*(R[0].y*R[2].z-R[2].y*R[0].z)+
-                 R[0].z*(R[0].y*R[1].z-R[1].y*R[0].z);
-    return det;
-}
-
-Point3 rotateobjpquat(Point3 p3, vec4 q) {
+vec3 rotatepquat(vec3 p3, vec4 q) {
     vec4 p = {
         .x = p3.x,
         .y = p3.y,
@@ -260,7 +233,7 @@ Point3 rotateobjpquat(Point3 p3, vec4 q) {
     double xf = p.x*(1-2*q.y*q.y-2*q.z*q.z)+p.y*(2*q.x*q.y-2*q.w*q.z)+p.z*(2*q.x*q.z+2*q.w*q.y);
     double yf = p.x*(2*q.x*q.y+2*q.w*q.z)+p.y*(1-2*q.x*q.x-2*q.z*q.z)+p.z*(2*q.y*q.z-2*q.w*q.x);
     double zf = p.x*(2*q.x*q.z-2*q.w*q.y)+p.y*(2*q.y*q.z+2*q.w*q.x)+p.z*(1-2*q.x*q.x-2*q.y*q.y);
-    Point3 pf = {
+    vec3 pf = {
         .x = xf,
         .y = yf,
         .z = zf
@@ -268,14 +241,49 @@ Point3 rotateobjpquat(Point3 p3, vec4 q) {
     return (pf);
 }
 
-Point3 fproject(Object obj, Point3 p, Point3 camerapos, double cangx, double cangy) {
-    Point3 pselfrot = rotateobjpquat(p, obj.omega);
-    Point3 preltocamera = {
+vec4 invq(vec4 q) {
+    return {.x = -q.x, .y = -q.y, .z = -q.z, .w = q.w};
+}
+
+vec3 rotatepinvq(vec3 p, vec4 q) {
+    return rotatepquat(p, invq(q));
+}
+
+vec4 rotateq(vec4 q, vec3 axis, double deltatime) {
+    double ang = sqrt(axis.x*axis.x+axis.y*axis.y+axis.z*axis.z);
+    vec3 naxis;
+    if(ang!=0) {
+        naxis = {
+            .x = axis.x/ang,
+            .y = axis.y/ang,
+            .z = axis.z/ang
+        };
+    }
+    vec4 deltaq = {
+        .x = naxis.x*sin(deltatime*ang/2),
+        .y = naxis.y*sin(deltatime*ang/2),
+        .z = naxis.z*sin(deltatime*ang/2),
+        .w = cos(deltatime*ang/2)
+    };
+    vec4 q1 = q;
+    vec4 q2 = deltaq;
+    vec4 qf = {
+        .x = q1.w*q2.x + q1.x*q2.w + q1.y*q2.z - q1.z*q2.y,
+        .y = q1.w*q2.y - q1.x*q2.z + q1.y*q2.w + q1.z*q2.x,
+        .z = q1.w*q2.z + q1.x*q2.y - q1.y*q2.x + q1.z*q2.w,
+        .w = q1.w*q2.w - q1.x*q2.x - q1.y*q2.y - q1.z*q2.z
+    };
+    return qf;
+}
+
+vec3 fproject(Object obj, vec3 p, vec3 camerapos, vec4 cameraorientation) {
+    vec3 pselfrot = rotatepquat(p, obj.orientation);
+    vec3 preltocamera = {
         .x = obj.pos.x+pselfrot.x-camerapos.x,
         .y = obj.pos.y+pselfrot.y-camerapos.y,
         .z = obj.pos.z+pselfrot.z-camerapos.z
     };
-    Point3 protfromcamera = rotate(preltocamera, cangx, cangy);
-    Point3 projp = project(protfromcamera);
+    vec3 protfromcamera = rotatepquat(preltocamera, cameraorientation);
+    vec3 projp = project(protfromcamera);
     return projp;
 }

@@ -15,47 +15,34 @@
 #include "terminal.h"
 using namespace std;
 
-// settings
-bool collisionenabled = false;
-// visibility settings
-float dvsize = 160.0f;
-bool vischeck = false;
-bool drawv = false;
-bool drawmidd = false;
-bool rendernorm = false;
-bool renderedges = true;
-bool renderfaces = false;
-bool flatshading = true;
-bool renderlightv = false;
-bool showind = true;
 // camera
-Point3 viewn[4];
-Point3 camerapos = {.x=0,.y=0,.z=-5};
+vec3 viewn[4];
+vec3 camerapos = {.x=0,.y=0,.z=-5};
 double cameraspeed = 10;
-Point3 camerav = {.x=0,.y=0,.z=0};
-double cangx = 0.0f; double cangy = 0.0f;
+vec3 camerav = {.x=0,.y=0,.z=0};
+vec4 cameraorientation = {.x=0,.y=0,.z=0,.w=1};
 // world
 vector<Object> objects;
-Point3 lightv = {.x=1,.y=0,.z=0};
+vec3 lightv = {.x=1,.y=0,.z=0};
 
 void makenormals() {
     for(int j = 0; j< objects.size();j++) {
         objects[j].normalv = {};
         for(int i = 0; i < objects[j].edges.size();i++) { // for face
-            Point3 p0 = objects[j].vertices[objects[j].edges[i][0]];
-            Point3 p1 = objects[j].vertices[objects[j].edges[i][1]];
-            Point3 p2 = objects[j].vertices[objects[j].edges[i][2]];
+            vec3 p0 = objects[j].vertices[objects[j].edges[i][0]];
+            vec3 p1 = objects[j].vertices[objects[j].edges[i][1]];
+            vec3 p2 = objects[j].vertices[objects[j].edges[i][2]];
             double rx =(p1.y-p0.y)*(p2.z-p0.z)-(p1.z-p0.z)*(p2.y-p0.y);
             double ry =-(p1.x-p0.x)*(p2.z-p0.z)+(p1.z-p0.z)*(p2.x-p0.x);
             double rz =(p1.x-p0.x)*(p2.y-p0.y)-(p1.y-p0.y)*(p2.x-p0.x);
             double len = sqrt(rx*rx+ry*ry+rz*rz);
-            Point3 normalv = {.x=rx/len, .y=ry/len, .z=rz/len};
+            vec3 normalv = {.x=rx/len, .y=ry/len, .z=rz/len};
             objects[j].normalv.push_back(normalv);
             //midd
-            Point3 v0 = objects[j].vertices[objects[j].edges[i][0]];
-            Point3 v1 = objects[j].vertices[objects[j].edges[i][1]];
-            Point3 v2 = objects[j].vertices[objects[j].edges[i][2]];
-            Point3 gmidd = {
+            vec3 v0 = objects[j].vertices[objects[j].edges[i][0]];
+            vec3 v1 = objects[j].vertices[objects[j].edges[i][1]];
+            vec3 v2 = objects[j].vertices[objects[j].edges[i][2]];
+            vec3 gmidd = {
                 .x=(v0.x+v1.x+v2.x)/3,
                 .y=(v0.y+v1.y+v2.y)/3,
                 .z=(v0.z+v1.z+v2.z)/3
@@ -64,7 +51,7 @@ void makenormals() {
         }
         double boundingradius=0;
         for(int i = 0; i < objects[j].vertices.size(); i++) { // for vertices
-            Point3 v = objects[j].vertices[i];
+            vec3 v = objects[j].vertices[i];
             double dtoc=sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
             if(dtoc>boundingradius) {
                 boundingradius=dtoc;
@@ -72,20 +59,11 @@ void makenormals() {
         }
         objects[j].boundingradius = boundingradius;
 
-        //double angle = pi/3;
-        //Point3 u = {
-        //    .x = 0,
-        //    .y = 1,
-        //    .z = 0
-        //};
-        //double ulen = sqrt(u.x*u.x+u.y*u.y+u.z*u.z);
-        //u.x/=ulen; u.y/=ulen; u.z/=ulen;
-        //objects[j].omega = {
-        //    .x = sin(angle/2)*u.x,
-        //    .y = sin(angle/2)*u.y,
-        //    .z = sin(angle/2)*u.z,
-        //    .w = cos(angle/2)
-        //};
+        // inertia tensor
+        double ms = objects[j].m*1*1/6;
+        objects[j].invI0[0] = {.x = ms, .y = 0, .z = 0};
+        objects[j].invI0[1] = {.x = 0, .y = ms, .z = 0};
+        objects[j].invI0[2] = {.x = 0, .y = 0, .z = ms};
     }
 }
 
@@ -136,6 +114,8 @@ void loaddefaultscene() {
     readobj("cube",&obj0, 1);
     obj0.pos = {0,0,0};
     obj0.gravity = false;
+    vec3 axis = {.x=0,.y=hpi,.z=0};
+    obj0.omega = rotate(axis, 0, 0);
     Object obj1;
     readobj("cube",&obj1, 1);
     obj1.pos = {0,0,2};
@@ -143,23 +123,17 @@ void loaddefaultscene() {
 
     objects.push_back(obj0);
     //objects.push_back(obj1);
-    makenormals();
 }
 
 void loadrendertestscene() {
     Object obj;
     obj.pos = {0,0,0};
     obj.v = {0,0,0};
-    obj.yanglev = 1;
     readobj("cube", &obj, 1);
     objects.push_back(obj);
-    makenormals();
 }
 
 void loadcoltestscene() {
-    // objs clear
-    objects = {};
-    
     // walls
     double wallw = .5e2; double wallh = .25e2;
     wallw = .25e2; wallh = wallw/2;
@@ -188,14 +162,10 @@ void loadcoltestscene() {
     readobj("cube",&obj1, 1);
     obj1.m = 1;
     obj1.pos={.x=0,.y=0,.z=2};
-    obj1.xangle = 0; obj1.yangle = 0;
-    obj1.xanglev = 0; obj1.yanglev = 0;
     Object obj2;
     readobj("cube",&obj2, 1);
     obj2.m = 1;
     obj2.pos={.x=0,.y=0,.z=-2};
-    obj2.xangle = 0; obj2.yangle = 0;
-    obj2.xanglev = 0; obj2.yanglev = 0;
 
     double speed = 30;
     double shootangleamp = pi;
@@ -228,8 +198,6 @@ void loadcoltestscene() {
     objects.push_back(wall1);
     objects.push_back(wall2);
     objects.push_back(wall3);
-    // make normals
-    makenormals();
 }
 
 void loadcliptestscene() {
@@ -237,7 +205,6 @@ void loadcliptestscene() {
     genplane(&obj1, 10, 10, 0, 0);
     objects.push_back(obj1);
     //addt();
-    makenormals();
 }
 
 void updatescreen() {
@@ -271,21 +238,24 @@ void updatescreen() {
 }
 
 // prepare scene
-void init() {
+void loadscene() {
     objects = {};
-    loaddefaultscene();
-    //loadcliptestscene();
+    //loaddefaultscene();
+    loadcliptestscene();
     //loadcoltestscene();
     //loadrendertestscene();
+
+    makenormals();
 }
 
 void start() {
     updatescreen();
     camerapos = {.x=0,.y=0,.z=-3};
-    init();
+    cameraorientation = {.x = 0, .y = 0, .z = 0, .w = 1};
+    loadscene();
 }
 
-Point3 lastgrabpos;
+vec3 lastgrabpos;
 void handlemov(double deltatime) {
     if(terminal) { // terminal is open
         
@@ -296,57 +266,70 @@ void handlemov(double deltatime) {
         }
         // movement
         if(keys[SDL_SCANCODE_W]) {
-            camerapos.x+=cameraspeed*deltatime*sin(cangy);
-            camerapos.z+=cameraspeed*deltatime*cos(cangy);
+            vec3 dir = {.x = 0, .y = 0, .z = 1};
+            dir = rotatepinvq(dir, cameraorientation);
+            double dirlen = sqrt(dir.x*dir.x+dir.z*dir.z);
+            dir.y=0; dir.x*=cameraspeed/dirlen; dir.z*=cameraspeed/dirlen;
+            camerapos.x+=dir.x*deltatime; camerapos.y+=dir.y*deltatime; camerapos.z+=dir.z*deltatime;
         }if(keys[SDL_SCANCODE_A]) {
-            camerapos.x+=-cameraspeed*deltatime*cos(cangy);
-            camerapos.z+=cameraspeed*deltatime*sin(cangy);
+            vec3 dir = {.x = -1, .y = 0, .z = 0};
+            dir = rotatepinvq(dir, cameraorientation);
+            double dirlen = sqrt(dir.x*dir.x+dir.z*dir.z);
+            dir.y=0; dir.x*=cameraspeed/dirlen; dir.z*=cameraspeed/dirlen;
+            camerapos.x+=dir.x*deltatime; camerapos.y+=dir.y*deltatime; camerapos.z+=dir.z*deltatime;
         }if(keys[SDL_SCANCODE_S]) {
-            camerapos.x+=-cameraspeed*deltatime*sin(cangy);
-            camerapos.z+=-cameraspeed*deltatime*cos(cangy);
+            vec3 dir = {.x = 0, .y = 0, .z = -1};
+            dir = rotatepinvq(dir, cameraorientation);
+            double dirlen = sqrt(dir.x*dir.x+dir.z*dir.z);
+            dir.y=0; dir.x*=cameraspeed/dirlen; dir.z*=cameraspeed/dirlen;
+            camerapos.x+=dir.x*deltatime; camerapos.y+=dir.y*deltatime; camerapos.z+=dir.z*deltatime;
         }if(keys[SDL_SCANCODE_D]) {
-            camerapos.x+=cameraspeed*deltatime*cos(cangy);
-            camerapos.z+=-cameraspeed*deltatime*sin(cangy);
+            vec3 dir = {.x = 1, .y = 0, .z = 0};
+            dir = rotatepinvq(dir, cameraorientation);
+            double dirlen = sqrt(dir.x*dir.x+dir.z*dir.z);
+            dir.y=0; dir.x*=cameraspeed/dirlen; dir.z*=cameraspeed/dirlen;
+            camerapos.x+=dir.x*deltatime; camerapos.y+=dir.y*deltatime; camerapos.z+=dir.z*deltatime;
         }if(keys[SDL_SCANCODE_SPACE]) {
-            camerapos.y+=cameraspeed*deltatime;
+            vec3 dir = {.x = 0, .y = cameraspeed, .z = 0};
+            camerapos.x+=dir.x*deltatime; camerapos.y+=dir.y*deltatime; camerapos.z+=dir.z*deltatime;
         }else if(keys[SDL_SCANCODE_LCTRL]) {
-            camerapos.y+=-cameraspeed*deltatime;
+            vec3 dir = {.x = 0, .y = -cameraspeed, .z = 0};
+            camerapos.x+=dir.x*deltatime; camerapos.y+=dir.y*deltatime; camerapos.z+=dir.z*deltatime;
         }
         // add object to scene
         if(keys[SDL_SCANCODE_0]) {
-            //submitcommand("spawn tcube 1 ~", &objects, camerapos);
+            //submitcommand("spawn cube 1 ~", &objects, camerapos);
         }
         // reset scene
         if(keys[SDL_SCANCODE_R]) {
-            init();
+            loadscene();
         }
         // object dragging
+        int grabobjind = 0;
         if(keys[SDL_SCANCODE_C]) {
             if(keys[SDL_SCANCODE_E]) {
-                objects[0].xangle = 0;
-                objects[0].yangle = 0;
-                //objects[0].xangle = -cangx;
-                objects[0].yangle = -cangy;
+                objects[grabobjind].orientation = invq(cameraorientation);
             }
-            Point3 relp = {.x=0, .y=0, .z=5};
-            Point3 pf = relp;
-            pf = rotate(pf, -cangx, 0); // reverse rotation transformation
-            pf = rotate(pf, 0, -cangy);
+            vec3 relp = {.x=0, .y=0, .z=5};
+            vec3 pf = relp;
+            pf = rotatepinvq(pf, cameraorientation);
             pf.x += camerapos.x;
             pf.y += camerapos.y;
             pf.z += camerapos.z;
             double grabf = (4e5);
-            objects[0].v = {
+            objects[grabobjind].v = {
                 .x=(pf.x-lastgrabpos.x)*deltatime*grabf,
                 .y=(pf.y-lastgrabpos.y)*deltatime*grabf,
                 .z=(pf.z-lastgrabpos.z)*deltatime*grabf
             };
-            objects[0].pos = pf;
+            objects[grabobjind].pos = pf;
             lastgrabpos = pf;
         }
     }
 }
 
+float mf = 0.0012f;
+double wmf = .1;
 void handlekeys(SDL_Event event) {
     // quit
     if(SDL_GetKeyboardState(NULL)[SDL_SCANCODE_Q]==true&&paused) {
@@ -463,20 +446,39 @@ void handlekeys(SDL_Event event) {
     } else if(!terminal) { // terminal closed
         // mouse camera control
         if(event.type == SDL_EVENT_MOUSE_MOTION) {
-            float mf = 0.0012f;
-            cangy+=event.motion.xrel*mf;
-            cangx+=-event.motion.yrel*mf;
+            vec3 upaxis = {.x = 0, .y = 1, .z = 0};
+            vec3 faxis = {.x = 0, .y = 0, .z = 1};
+            vec3 pitchaxis = {.x = 1, .y = 0, .z = 0};
+
+            vec3 wyawaxis = {.x=0, .y=-event.motion.xrel*mf, .z=0};
+            cameraorientation = rotateq(cameraorientation, wyawaxis, 1);
+            pitchaxis = rotatepinvq(pitchaxis, cameraorientation);
+            double projftou = pitchaxis.x*upaxis.x+pitchaxis.y*upaxis.y+pitchaxis.z*upaxis.z;
+            vec3 rfwaxis = {
+                .x = pitchaxis.x - upaxis.x*projftou,
+                .y = pitchaxis.y - upaxis.y*projftou,
+                .z = pitchaxis.z - upaxis.z*projftou
+            };
+            double rfwaxislen = sqrt(rfwaxis.x*rfwaxis.x+rfwaxis.y*rfwaxis.y+rfwaxis.z*rfwaxis.z);
+            rfwaxis.x/=rfwaxislen; rfwaxis.y/=rfwaxislen; rfwaxis.z/=rfwaxislen;
+            vec3 wpitchaxis = {
+                .x = -event.motion.yrel*mf*rfwaxis.x,
+                .y = -event.motion.yrel*mf*rfwaxis.y,
+                .z = -event.motion.yrel*mf*rfwaxis.z
+            };
+            
+            cameraorientation = rotateq(cameraorientation, wpitchaxis, 1);
         }
         if(event.type == SDL_EVENT_MOUSE_WHEEL) { // speed control
-            double mf = .1;
-            if(cameraspeed*(1+event.wheel.y*mf)>1) {
-                cameraspeed*=(1+event.wheel.y*mf);
+            if(cameraspeed*(1+event.wheel.y*wmf)>1) {
+                cameraspeed*=(1+event.wheel.y*wmf);
             }
         }
     }
 }
 
-double heatloss = .6;
+double heatloss = 1; //.6
+double airfricction = 1;
 void update(double deltatime) {
     // gravity
     //objects[0].v.y+=-9.8*deltatime;
@@ -487,21 +489,22 @@ void update(double deltatime) {
             if(objects[n].gravity) {
                 objects[n].v.y+=-9.8*deltatime;
             }
-            objects[n].xanglev*=.99; objects[n].yanglev*=.99; // air friction
+            objects[n].omega.x*=airfricction; objects[n].omega.y*=airfricction; objects[n].omega.z*=airfricction;
         }
     }
     for(int n = 0; n < objects.size(); n++) { // for every obj
         // TODO: collision resolution with angular momentum; energy loss
         // predict verticesn
-        vector<Point3> predictverticesn; // in world coordinates
-        Point3 predictposn = {
+        vector<vec3> predictverticesn; // in world coordinates
+        vec3 predictposn = {
             .x=objects[n].pos.x+objects[n].v.x*deltatime,
             .y=objects[n].pos.y+objects[n].v.y*deltatime,
             .z=objects[n].pos.z+objects[n].v.z*deltatime
         };
         for(int i = 0; i < objects[n].vertices.size(); i++) {
-            Point3 rv = rotate(objects[n].vertices[i], objects[n].xangle, objects[n].yangle);
-            Point3 wv = {
+            vec4 predictorientation = rotateq(objects[n].orientation, objects[n].omega, 1);
+            vec3 rv = rotatepquat(objects[n].vertices[i], predictorientation);
+            vec3 wv = {
                 .x=predictposn.x+rv.x,
                 .y=predictposn.y+rv.y,
                 .z=predictposn.z+rv.z
@@ -511,8 +514,8 @@ void update(double deltatime) {
         for(int i = 0; i < objects.size(); i++) { // obj to collide with
             if(i!=n) {
                 // predict verticesi
-                vector<Point3> predictverticesi; // in world coordinates
-                Point3 predictposi = {
+                vector<vec3> predictverticesi; // in world coordinates
+                vec3 predictposi = {
                     .x=objects[i].pos.x+objects[i].v.x*deltatime,
                     .y=objects[i].pos.y+objects[i].v.y*deltatime,
                     .z=objects[i].pos.z+objects[i].v.z*deltatime
@@ -521,8 +524,9 @@ void update(double deltatime) {
                 if(bcheck) {
                     // predictposi
                     for(int j = 0; j < objects[i].vertices.size(); j++) {
-                        Point3 rv = rotate(objects[i].vertices[j], objects[i].xangle, objects[i].yangle);
-                        Point3 wv = {
+                        vec4 predictorientation = rotateq(objects[i].orientation, objects[i].omega, 1);
+                        vec3 rv = rotatepquat(objects[i].vertices[j], predictorientation);
+                        vec3 wv = {
                             .x=predictposi.x+rv.x,
                             .y=predictposi.y+rv.y,
                             .z=predictposi.z+rv.z
@@ -533,12 +537,12 @@ void update(double deltatime) {
                     bool sat;
                     // collision detection
                     double distance=1e6; // object distance in axis
-                    Point3 rrn; // axis of collision (impacted face normal)
+                    vec3 rrn; // axis of collision (impacted face normal)
                     int ln=0;
                     int li=0;
                     for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal of n
-                        // for each face normal of obj[n]
-                        Point3 rn = rotate(objects[n].normalv[j], objects[n].xangle+objects[i].xanglev*deltatime, objects[n].yangle+objects[n].xanglev*deltatime);
+                        vec4 predictorientation = rotateq(objects[n].orientation, objects[n].omega, deltatime);
+                        vec3 rn = rotatepquat(objects[n].normalv[j], predictorientation);
                         sat = satcheck(predictverticesn, predictverticesi, rn);
                         if(sat) {
                             collision = false;
@@ -586,7 +590,8 @@ void update(double deltatime) {
                         //}
                     }
                     for(int j = 0; j < objects[i].edges.size();j++) { // for each face normal of i
-                        Point3 rn = rotate(objects[i].normalv[j], objects[i].xangle+objects[i].xanglev*deltatime, objects[i].yangle+objects[i].yanglev*deltatime);
+                        vec4 predictorientation = rotateq(objects[i].orientation, objects[i].omega, deltatime);
+                        vec3 rn = rotatepquat(objects[i].normalv[j], predictorientation);
                         sat = satcheck(predictverticesi, predictverticesn, rn);
                         if(sat) {
                             collision = false;
@@ -626,9 +631,8 @@ void update(double deltatime) {
                                     .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
                                     .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
                                 };
-                                if(isnan(vni)) {
-                                    cout<<"";
-                                }
+                                objects[n].omega.x*=1.5; objects[n].omega.y*=1.5; objects[n].omega.z*=1.5;
+                                objects[i].omega.x*=1.5; objects[i].omega.y*=1.5; objects[i].omega.z*=1.5;
                             } else if(!objects[n].moveable && objects[i].moveable) {
                                 //cout<<"wall collision ";
                                 double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
@@ -674,11 +678,8 @@ void update(double deltatime) {
 
         // move objects
         objects[n].pos.x+=objects[n].v.x*deltatime;objects[n].pos.y+=objects[n].v.y*deltatime;objects[n].pos.z+=objects[n].v.z*deltatime;
-        // rotate objects
-        objects[n].xangle+=objects[n].xanglev*deltatime;
-        objects[n].yangle+=objects[n].yanglev*deltatime;
         // rotate objects quaternions
-        
+        objects[n].orientation = rotateq(objects[n].orientation, objects[n].omega, deltatime);
     }
 
     camerapos.x+=camerav.x*deltatime;camerapos.y+=camerav.y*deltatime;camerapos.z+=camerav.z*deltatime;
@@ -690,46 +691,45 @@ void render(double deltatime) {
     SDL_RenderClear(renderer);
     
     vector<SDLTriangle> finalsdltriangles;
-    vector<Point3> rnorms;
+    vector<vec3> rnorms;
     // discard objects; clip and back-face-cull triangles
     for(int n = 0; n < objects.size(); n++) { // for every object
         Object object = objects[n];
         bool objclipped = false;
         for(int i = 0; i < 4; i++) {
-            if(!checkagaisntplane(object, camerapos, viewn[i], cangx, cangy)) {
+            if(!checkagaisntplane(object, camerapos, viewn[i], cameraorientation)) {
                 objclipped = true;
             }
         }
         if(!objclipped && (renderfaces || renderedges)) {
             for(int i = 0; i < object.edges.size(); i++) { // for every face
                 // back-face culling
-                Point3 rmidd = rotate(object.midd[i], object.xangle, object.yangle);
+                vec3 rmidd = rotatepquat(object.midd[i], object.orientation);
                 rmidd = {
                     .x=object.pos.x+rmidd.x-camerapos.x,
                     .y=object.pos.y+rmidd.y-camerapos.y,
                     .z=object.pos.z+rmidd.z-camerapos.z
                 };
-                rmidd = rotateobjpquat(rmidd, object.omega);
-                //rmidd = rotate(rmidd, cangx, cangy);
-                Point3 projmidd = project(rmidd);
-                Point3 rnorm = rotate(object.normalv[i], object.xangle, object.yangle);
+                rmidd = rotatepquat(rmidd, cameraorientation);
+                vec3 projmidd = project(rmidd);
+                vec3 rnorm = rotatepquat(object.normalv[i], object.orientation);
                 rnorms.push_back(rnorm);
-                Point3 relnorm = rotate(rnorm, cangx, cangy);
+                vec3 relnorm = rotatepquat(rnorm, cameraorientation);
                 double relnormprod = relnorm.x*(rmidd.x)+relnorm.y*(rmidd.y)+relnorm.z*(rmidd.z);
                 bool discard = false;
                 if(relnormprod>=0&&renderfaces) {
                     discard = true;
                 }
                 if(!discard) {
-                    vector<vector<Point3>> triangles;
-                    vector<Point3> newface;
+                    vector<vector<vec3>> triangles;
+                    vector<vec3> newface;
                     // translate from 2d vertex pointer array(face x vertex pointer) to 2d vector array of triangle vertices(triangle x vertex)
                     for(int j = 0; j < object.edges[i].size(); j++) { // for vertex pointer
-                        Point3 p = object.vertices[object.edges[i][j]];
+                        vec3 p = object.vertices[object.edges[i][j]];
                         // transform from geometry
-                        p = rotateobjpquat(p, object.omega);
+                        p = rotatepquat(p, object.orientation);
                         p.x+=object.pos.x-camerapos.x;p.y+=object.pos.y-camerapos.y;p.z+=object.pos.z-camerapos.z;
-                        p = rotate(p, cangx, cangy);
+                        p = rotatepquat(p, cameraorientation);
                         newface.emplace_back(p);
                     }
                     triangles.emplace_back(newface);
@@ -745,7 +745,7 @@ void render(double deltatime) {
                         // project from Point3 to SDL_FPoint
                         vector<SDL_FPoint> sdlpoints;
                         for(int k = 0; k < triangles[j].size(); k++) { // for every clipped point
-                            Point3 projp = project(triangles[j][k]);
+                            vec3 projp = project(triangles[j][k]);
                             points[k] = {.x = projp.x, .y= projp.y};
                             sdlpoints.push_back(points[k]);
                         }
@@ -768,13 +768,13 @@ void render(double deltatime) {
         // drawv
         if(drawv) {
             for(int i = 0; i < object.vertices.size(); i++) {
-                Point3 rotv = rotate(object.vertices[i], object.xangle, object.yangle);
-                Point3 rv = {
+                vec3 rotv = rotatepquat(object.vertices[i], object.orientation);
+                vec3 rv = {
                     .x = rotv.x+object.pos.x-camerapos.x,
                     .y = rotv.y+object.pos.y-camerapos.y,
                     .z = rotv.z+object.pos.z-camerapos.z
                 };
-                Point3 projp = project(rotate(rv, cangx, cangy));
+                vec3 projp = project(rotatepquat(rv, cameraorientation));
                 if(projp.z>0) {
                     SDL_FRect rect = {
                         .x= projp.x-dvsize/2/projp.z,

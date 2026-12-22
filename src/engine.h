@@ -3,6 +3,19 @@ using namespace std;
 
 inline bool terminal = false;
 inline double ltime;
+// visibility settings
+inline float dvsize = 160.0f;
+inline bool vischeck = false;
+inline bool drawv = false;
+inline bool drawmidd = false;
+inline bool rendernorm = false;
+inline bool renderedges = true;
+inline bool renderfaces = true;
+inline bool flatshading = true;
+inline bool renderlightv = false;
+inline bool showind = true;
+// world settings
+inline bool collisionenabled = true;
 
 void makenormals();
 
@@ -16,7 +29,7 @@ void render(double deltatime);
 
 void handlekeys(SDL_Event event);
 
-void init();
+void loadscene();
 
 void start();
 

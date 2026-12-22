@@ -42,7 +42,7 @@ int readobj(string objname, Object* destobj, double size) {
     int i = -1;
     while(getline(file, text)) {
         string value = "";
-        Point3 vertex = {};
+        vec3 vertex = {};
         i = -1;
         for(int j = 0; j < text.size(); j++) {
             if(text[j]=='v') {

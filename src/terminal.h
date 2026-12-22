@@ -18,4 +18,4 @@ vector<string> getterminaltooltip(string input);
 
 void terminalmode(bool mode, SDL_Window *window, SDL_Renderer *renderer);
 
-void submitcommand(string input, bool recordcommand, vector<Object>* objects, Point3 camerapos);
+void submitcommand(string input, bool recordcommand, vector<Object>* objects, vec3 camerapos);

@@ -3,15 +3,15 @@
 #include <vector>
 using namespace std;
 
-bool satcheck(Object obj1, Object obj2, Point3 axis) { // by objects
+bool satcheck(Object obj1, Object obj2, vec3 axis) { // by objects
     vector<double> projvertices1;
     vector<double> projvertices2;
     int maxind1=0, minind1=0;
     int maxind2=0, minind2=0;
     for(int n = 0; n < obj1.vertices.size(); n++) { 
         // determine world coordinates for vertex and project onto provided axis
-        Point3 rv = rotate(obj1.vertices[n], obj1.xangle, obj1.yangle);
-        Point3 realvertex = {
+        vec3 rv = rotatepquat(obj1.vertices[n], obj1.orientation);
+        vec3 realvertex = {
             .x=obj1.pos.x+rv.x,
             .y=obj1.pos.y+rv.y,
             .z=obj1.pos.z+rv.z
@@ -30,8 +30,8 @@ bool satcheck(Object obj1, Object obj2, Point3 axis) { // by objects
     }
     for(int n = 0; n < obj2.vertices.size(); n++) { 
         // determine world coordinates for vertex and project onto provided axis
-        Point3 rv = rotate(obj2.vertices[n], obj2.xangle, obj2.yangle);
-        Point3 realvertex = {
+        vec3 rv = rotatepquat(obj2.vertices[n], obj2.orientation);
+        vec3 realvertex = {
             .x=obj2.pos.x+rv.x,
             .y=obj2.pos.y+rv.y,
             .z=obj2.pos.z+rv.z
@@ -57,7 +57,7 @@ bool satcheck(Object obj1, Object obj2, Point3 axis) { // by objects
     }
 }
 
-bool satcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis) { // in world space
+bool satcheck(vector<vec3> vertices1, vector<vec3> vertices2, vec3 axis) { // in world space
     vector<double> projvertices1;
     vector<double> projvertices2;
     int maxind1=0, minind1=0;
@@ -103,7 +103,7 @@ bool satcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis) {
     }
 }
 
-double getdsatcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis) { // in world space
+double getdsatcheck(vector<vec3> vertices1, vector<vec3> vertices2, vec3 axis) { // in world space
     vector<double> projvertices1;
     vector<double> projvertices2;
     int maxind1=0, minind1=0;

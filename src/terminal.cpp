@@ -87,14 +87,14 @@ void terminalmode(bool mode, SDL_Window *window, SDL_Renderer *renderer) {
     }
 }
 
-void submitcommand(string input, bool recordcommand, vector<Object>* objects, Point3 camerapos) {
+void submitcommand(string input, bool recordcommand, vector<Object>* objects, vec3 camerapos) {
     terminalpos = 0;
     // format
     string command; vector<string> args;
     splitintocommandandargs(input, &command, &args);
     // commands
     bool addtoh = true;
-    if(command=="spawn") { // spawn [objname] [amount] [position] [size] [yanglev]
+    if(command=="spawn") { // spawn [objname] [amount] [position] [size] [yanglev] // FIXME: update to quaternions
         string objpath = args[0];
         double yanglev = 0;
         if(args.size()>4) {
@@ -131,13 +131,13 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, Po
                 double x = fmod(rand(), bx)-bx/2;
                 double y = fmod(rand(), bz)-by/2;
                 double z = fmod(rand(), bz)-bz/2;
-                obj0.yanglev = yanglev;
+                obj0.omega = {.x = 0, .y = yanglev, .z = 0};
                 obj0.pos = {.x=x, .y=y, .z=z};
                 objects->push_back(obj0);
             }
         } else {
             for(int i = 0; i < amount; i++) {
-                obj0.yanglev = yanglev;
+                obj0.omega = {.x = 0, .y = yanglev, .z = 0};
                 obj0.pos = {.x=0, .y=0, .z=0};
                 objects->push_back(obj0);
             }
@@ -151,7 +151,7 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, Po
         addtoh = false;
     } else if(command=="genplane") { // genplane [pos] [width] [height] [xang] [yang]
         Object obj;
-        Point3 pos = {0,0,0};
+        vec3 pos = {0,0,0};
         double width = 1; double height = 1; double xang = 0; double yang = 0;
         if(args.size()>0) {
             
@@ -172,6 +172,16 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, Po
         obj.pos = pos;
         objects->push_back(obj);
         makenormals();
+    } else if(command == "renderedges") {
+        renderedges = !renderedges;
+    } else if(command == "flatshading") {
+        flatshading = !flatshading;
+    } else if(command == "drawv") {
+        drawv = !drawv;
+    } else if(command == "renderfaces") {
+        renderfaces = !renderfaces;
+    } else if(command == "collision") {
+        collisionenabled = !collisionenabled;
     } else { // discard
         addtoh = false;
     }

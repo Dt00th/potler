@@ -4,8 +4,8 @@
 #include <vector>
 using namespace std;
 
-bool satcheck(Object obj1, Object obj2, Point3 facenormal);
+bool satcheck(Object obj1, Object obj2, vec3 facenormal);
 
-bool satcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis);
+bool satcheck(vector<vec3> vertices1, vector<vec3> vertices2, vec3 axis);
 
-double getdsatcheck(vector<Point3> vertices1, vector<Point3> vertices2, Point3 axis);
+double getdsatcheck(vector<vec3> vertices1, vector<vec3> vertices2, vec3 axis);
