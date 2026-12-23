@@ -143,7 +143,7 @@ void submitcommand(string input, bool recordcommand, vec3 camerapos) {
             }
         }
         makenormals();
-        string apos = (amount>1)?"'s":"";
+        string apos = (amount==1)?"":"'s";
         terminaloutput.push_back("spawned "+to_string(amount)+" "+objname+apos);
     } else if(command=="clearscene") {
         objects.clear();

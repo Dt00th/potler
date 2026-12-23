@@ -23,7 +23,7 @@ struct Object {
     // physical properties
     double m = 1;
     bool moveable = true;
-    bool gravity = false;
+    bool gravity = true;
     // geometry
     vector<vec3> vertices;
     double boundingradius = 1;

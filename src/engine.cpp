@@ -90,8 +90,12 @@ void makenormals() {
         //tboundingr
         double r = 0;
         for(int i = 0; i < terrain.edges[n].size(); i++) {
-            vec3 vertex = terrain.vertices[terrain.edges[n][i]];
-            double distance = sqrt(vertex.x*vertex.x+vertex.y*vertex.y+vertex.z*vertex.z);
+            vec3 delta = {
+                .x = terrain.vertices[terrain.edges[n][i]].x-terrain.midd[n].x,
+                .y = terrain.vertices[terrain.edges[n][i]].y-terrain.midd[n].y,
+                .z = terrain.vertices[terrain.edges[n][i]].z-terrain.midd[n].z
+            };
+            double distance = sqrt(delta.x*delta.x+delta.y*delta.y+delta.z*delta.z);
             if(distance>r) {
                 r = distance;
             }
@@ -117,6 +121,7 @@ void genplane(Object* destobj, double width, double height, double xang, double 
     };
     destobj->vertices=object.vertices;
     destobj->edges=object.edges;
+    destobj->moveable=false;
 }
 
 void addt() {
@@ -153,6 +158,8 @@ void loaddefaultscene() {
     readobj("cube",&obj1, 1);
     obj1.pos = {0,0,2};
     obj1.gravity = false;
+    
+    obj0.gravity = true;
 
     objects.push_back(obj0);
     //objects.push_back(obj1);
@@ -334,12 +341,12 @@ void genterrain(double width, double height, double hv, double wres, double hres
 // prepare scene
 void loadscene() {
     terrain = {};
-    //genvalley(60, 60, 3, 10, 10);
+    genvalley(120, 120, 5, 10, 10);
 
     objects = {};
-    //loaddefaultscene();
+    loaddefaultscene();
     //loadcliptestscene();
-    loadcoltestscene();
+    //loadcoltestscene();
     //loadrendertestscene();
 
     makenormals();
@@ -413,11 +420,11 @@ void handlemov(double deltatime) {
             pf.x += camerapos.x;
             pf.y += camerapos.y;
             pf.z += camerapos.z;
-            double grabf = (4e5);
+            double grabf = (1e0);
             objects[grabobjind].v = {
-                .x=(pf.x-lastgrabpos.x)*deltatime*grabf,
-                .y=(pf.y-lastgrabpos.y)*deltatime*grabf,
-                .z=(pf.z-lastgrabpos.z)*deltatime*grabf
+                .x=(pf.x-lastgrabpos.x)/deltatime*grabf,
+                .y=(pf.y-lastgrabpos.y)/deltatime*grabf,
+                .z=(pf.z-lastgrabpos.z)/deltatime*grabf
             };
             objects[grabobjind].pos = pf;
             lastgrabpos = pf;
@@ -574,7 +581,7 @@ void handlekeys(SDL_Event event) {
     }
 }
 
-double heatloss = 1; //.6
+double heatloss = .6; //.6
 double airfricction = 1;
 void update(double deltatime) {
     // gravity
@@ -589,6 +596,7 @@ void update(double deltatime) {
             objects[n].omega.x*=airfricction; objects[n].omega.y*=airfricction; objects[n].omega.z*=airfricction;
         }
     }
+    // collide objects
     for(int n = 0; n < objects.size(); n++) { // for every obj
         // TODO: collision resolution with angular momentum; energy loss
         // predict verticesn
@@ -697,7 +705,7 @@ void update(double deltatime) {
                             if(distance>d) {
                                 rrn = rn;
                                 distance = d;
-                                ln = j;
+                                li = j;
                             }
                         }
                     }
@@ -772,6 +780,85 @@ void update(double deltatime) {
                 }
             }
         }
+        // collide with terrain
+        for(int i = 0; i < terrain.edges.size(); i++) { // for each terrain face
+            vec3 wmidd = {
+                .x = terrain.midd[i].x+terrain.pos.x,
+                .y = terrain.midd[i].y+terrain.pos.y,
+                .z = terrain.midd[i].z+terrain.pos.z
+            };
+            vector<vec3> terrainface;
+            for(int j = 0; j < terrain.edges[i].size(); j++) {
+                vec3 wp = {
+                    .x = terrain.vertices[terrain.edges[i][j]].x+terrain.pos.x,
+                    .y = terrain.vertices[terrain.edges[i][j]].y+terrain.pos.y,
+                    .z = terrain.vertices[terrain.edges[i][j]].z+terrain.pos.z
+                };
+                terrainface.push_back(wp);
+            }
+            bool bcheck = checkboundingobjects(predictposn, wmidd, objects[n].boundingradius, terrain.tboundingr[i]);
+            if(bcheck) {
+                bool collision = true;
+                bool sat;
+                // collision detection
+                double distance=1e6; // object distance in axis
+                vec3 rrn; // axis of collision (impacted face normal)
+                for(int j = 0; j < objects[n].edges.size(); j++) { // for each face normal of the object
+                    vec4 predictorientation = rotateq(objects[n].orientation, objects[n].omega, deltatime);
+                    vec3 rn = rotatepquat(objects[n].normalv[j], predictorientation);
+                    sat = satcheck(predictverticesn, terrainface, rn);
+                    if(sat) {
+                        collision = false;
+                    } else {
+                        double d = abs(getdsatcheck(predictverticesn, terrainface, rn));
+                        if(distance>d) {
+                            rrn = rn;
+                            distance = d;
+                        }
+                    }
+                }
+                vec3 rn = rotatepquat(terrain.normalv[i], terrain.orientation);
+                sat = satcheck(terrainface, predictverticesn, rn);
+                if(sat) {
+                    collision = false;
+                } else {
+                    double d = abs(getdsatcheck(predictverticesn, terrainface, rn));
+                    if(distance>d) {
+                        rrn = rn;
+                        distance = d;
+                    }
+                }
+                //rrn = {
+                //    .x=wmidd.x-objects[n].pos.x,
+                //    .y=wmidd.y-objects[n].pos.y,
+                //    .z=wmidd.z-objects[n].pos.z
+                //};
+                double rrnlen = sqrt(rrn.x*rrn.x+rrn.y*rrn.y+rrn.z*rrn.z);
+                rrn.x/=rrnlen;rrn.y/=rrnlen;rrn.z/=rrnlen;
+                // collision resolution
+                if(collisionenabled&&collision) {
+                    if(objects[n].moveable) {
+                        //cout<<"wall collision ";
+                        double vii = 0*rrn.x+0*rrn.y+0*rrn.z;
+                        double vni = objects[n].v.x*rrn.x+objects[n].v.y*rrn.y+objects[n].v.z*rrn.z;
+                        double vnf = heatloss*(vii-vni);
+                        double vif = vii;
+                        //objects[i].v = {
+                        //    .x=objects[i].v.x-rrn.x*vii+rrn.x*vif,
+                        //    .y=objects[i].v.y-rrn.y*vii+rrn.y*vif,
+                        //    .z=objects[i].v.z-rrn.z*vii+rrn.z*vif
+                        //};
+                        objects[n].v = {
+                            .x=objects[n].v.x-rrn.x*vni+rrn.x*vnf,
+                            .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
+                            .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
+                        };
+                    }
+                } else if(!collisionenabled && collision) {
+                    cout<<"terrain collision ";
+                }
+            }
+        }
 
         // move objects
         objects[n].pos.x+=objects[n].v.x*deltatime;objects[n].pos.y+=objects[n].v.y*deltatime;objects[n].pos.z+=objects[n].v.z*deltatime;
@@ -798,13 +885,13 @@ void render(double deltatime) {
             .z=terrain.pos.z+rmidd.z-camerapos.z
         };
         rmidd = rotatepquat(rmidd, cameraorientation);
-        for(int i = 0; i < 4; i++) {
-            double d = signedd(rmidd, viewn[i]);
-            if(d-terrain.tboundingr[n]<0) {
-                clipped = true;
-                break;
-            }
-        }
+        //for(int i = 0; i < 4; i++) {
+        //    double d = signedd(rmidd, viewn[i]);
+        //    if(d-terrain.tboundingr[n]<0) {
+        //        clipped = true;
+        //        break;
+        //    }
+        //}
         if(!clipped) {
             // back-face-culling
             vec3 rnorm = rotatepquat(terrain.normalv[n], terrain.orientation);
@@ -1057,7 +1144,7 @@ void render(double deltatime) {
         for(int n = terminaloutput.size()-visout; n < terminaloutput.size(); n++) {
             int i = terminaloutput.size()-n;
             if(i==visout && terminaloutputfade<=1) {
-                SDL_SetRenderDrawColor(renderer, terminaloutputfade*255,terminaloutputfade*0,terminaloutputfade*255,255);
+                SDL_SetRenderDrawColor(renderer, 255,0,255,255*terminaloutputfade);
             } else {
                 SDL_SetRenderDrawColor(renderer, 255,0,255,255);
             }
@@ -1092,9 +1179,14 @@ void mainloop() { // add function scheduling
         deltatime = 0;
     }
     if(deltatime>=1/FPS && !paused) { // fps loop
-        update(deltatime);
-        handlemov(deltatime);
-        render(deltatime);
+        try {
+            update(deltatime);
+            handlemov(deltatime);
+            render(deltatime);
+        } catch(int errorcode) {
+            cout<<"mainloop error: "<<errorcode;
+        }
+        
         ltime = ctime;
     } else if(paused) {
         ltime = ctime;
