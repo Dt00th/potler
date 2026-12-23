@@ -15,9 +15,9 @@
 
 void startwindow() {
     SDL_Init(SDL_INIT_VIDEO);
-    SDL_CreateWindowAndRenderer("potler",WIDTH,HEIGHT,0,&window,&renderer);
-    //window = SDL_CreateWindow("potler", WIDTH, HEIGHT, 0);
-    //renderer = SDL_CreateGPURenderer(nullptr, window);
+    //SDL_CreateWindowAndRenderer("potler",WIDTH,HEIGHT,0,&window,&renderer);
+    window = SDL_CreateWindow("potler", WIDTH, HEIGHT, 0);
+    renderer = SDL_CreateGPURenderer(nullptr, window);
     SDL_GetWindowSurface(window);
     SDL_UpdateWindowSurface(window);
     SDL_SetWindowRelativeMouseMode(window, true);

@@ -21,14 +21,13 @@ vec3 camerapos = {.x=0,.y=0,.z=-5};
 double cameraspeed = 10;
 vec3 camerav = {.x=0,.y=0,.z=0};
 vec4 cameraorientation = {.x=0,.y=0,.z=0,.w=1};
-// world
-vector<Object> objects;
-vec3 lightv = {.x=1,.y=0,.z=0};
 
 void makenormals() {
+    // objects
     for(int j = 0; j< objects.size();j++) {
         objects[j].normalv = {};
         for(int i = 0; i < objects[j].edges.size();i++) { // for face
+            //normal
             vec3 p0 = objects[j].vertices[objects[j].edges[i][0]];
             vec3 p1 = objects[j].vertices[objects[j].edges[i][1]];
             vec3 p2 = objects[j].vertices[objects[j].edges[i][2]];
@@ -64,6 +63,40 @@ void makenormals() {
         objects[j].invI0[0] = {.x = ms, .y = 0, .z = 0};
         objects[j].invI0[1] = {.x = 0, .y = ms, .z = 0};
         objects[j].invI0[2] = {.x = 0, .y = 0, .z = ms};
+    }
+
+    // terrain
+    for(int n = 0; n < terrain.edges.size(); n++) {
+        //normal
+        vec3 p0 = terrain.vertices[terrain.edges[n][0]];
+        vec3 p1 = terrain.vertices[terrain.edges[n][1]];
+        vec3 p2 = terrain.vertices[terrain.edges[n][2]];
+        double rx =(p1.y-p0.y)*(p2.z-p0.z)-(p1.z-p0.z)*(p2.y-p0.y);
+        double ry =-(p1.x-p0.x)*(p2.z-p0.z)+(p1.z-p0.z)*(p2.x-p0.x);
+        double rz =(p1.x-p0.x)*(p2.y-p0.y)-(p1.y-p0.y)*(p2.x-p0.x);
+        double len = sqrt(rx*rx+ry*ry+rz*rz);
+        vec3 normalv = {.x=rx/len, .y=ry/len, .z=rz/len};
+        terrain.normalv.push_back(normalv);
+        //midd
+        vec3 v0 = terrain.vertices[terrain.edges[n][0]];
+        vec3 v1 = terrain.vertices[terrain.edges[n][1]];
+        vec3 v2 = terrain.vertices[terrain.edges[n][2]];
+        vec3 gmidd = {
+            .x=(v0.x+v1.x+v2.x)/3,
+            .y=(v0.y+v1.y+v2.y)/3,
+            .z=(v0.z+v1.z+v2.z)/3
+        };
+        terrain.midd.push_back(gmidd);
+        //tboundingr
+        double r = 0;
+        for(int i = 0; i < terrain.edges[n].size(); i++) {
+            vec3 vertex = terrain.vertices[terrain.edges[n][i]];
+            double distance = sqrt(vertex.x*vertex.x+vertex.y*vertex.y+vertex.z*vertex.z);
+            if(distance>r) {
+                r = distance;
+            }
+        }
+        terrain.tboundingr.push_back(r);
     }
 }
 
@@ -237,12 +270,76 @@ void updatescreen() {
     };
 }
 
+void genvalley(double width, double height, double hv, double wres, double hres) {
+    Mesh mesh;
+    mesh.pos = {.x=0, .y=-5, .z=0};
+    vec3 axis = {.x = 0, .y = 0, .z=0};
+    mesh.orientation = rotateq(mesh.orientation, axis, 1);
+    // vertices
+    for(int n = 0; n < hres; n++) {
+        double z = n*height/hres-height/2;
+        for(int i = 0; i < wres; i++) {
+            double x = i*width/wres-width/2;
+            int scf = 1e4;
+            double ampl = abs((n-hres/2)*(i-wres/2))/5*hv;
+            double y = ampl+fmod(rand(), hv*scf)/scf-hv/2;
+            vec3 p = {.x = x, .y = y, .z = z};
+            mesh.vertices.push_back(p);
+        }
+    }
+    // edges
+    for(int n = 0; n < wres-1; n++) {
+        for(int i = 0; i < hres-1; i++) {
+            vector<int> edge;
+            edge = {(n+1)+hres*i, n+hres*i, ((n+1)+hres*(i+1))};
+            mesh.edges.push_back(edge);
+            vector<int> edge2;
+            edge2 = {(n+1)+hres*(i+1), n+hres*i, n+hres*(i+1)};
+            mesh.edges.push_back(edge2);
+        }
+    }
+    terrain = mesh;
+}
+
+void genterrain(double width, double height, double hv, double wres, double hres) { // 60, 60, 2, 10, 10
+    Mesh mesh;
+    mesh.pos = {.x=0, .y=-5, .z=0};
+    vec3 axis = {.x = 0, .y = 0, .z=0};
+    mesh.orientation = rotateq(mesh.orientation, axis, 1);
+    // vertices
+    for(int n = 0; n < hres; n++) {
+        double z = n*height/hres-height/2;
+        for(int i = 0; i < wres; i++) {
+            double x = i*width/wres-width/2;
+            int scf = 1e4;
+            double y = fmod(rand(), hv*scf)/scf-hv/2;
+            vec3 p = {.x = x, .y = y, .z = z};
+            mesh.vertices.push_back(p);
+        }
+    }
+    // edges
+    for(int n = 0; n < wres-1; n++) {
+        for(int i = 0; i < hres-1; i++) {
+            vector<int> edge;
+            edge = {(n+1)+hres*i, n+hres*i, ((n+1)+hres*(i+1))};
+            mesh.edges.push_back(edge);
+            vector<int> edge2;
+            edge2 = {(n+1)+hres*(i+1), n+hres*i, n+hres*(i+1)};
+            mesh.edges.push_back(edge2);
+        }
+    }
+    terrain = mesh;
+}
+
 // prepare scene
 void loadscene() {
+    terrain = {};
+    //genvalley(60, 60, 3, 10, 10);
+
     objects = {};
     //loaddefaultscene();
-    loadcliptestscene();
-    //loadcoltestscene();
+    //loadcliptestscene();
+    loadcoltestscene();
     //loadrendertestscene();
 
     makenormals();
@@ -298,7 +395,7 @@ void handlemov(double deltatime) {
         }
         // add object to scene
         if(keys[SDL_SCANCODE_0]) {
-            //submitcommand("spawn cube 1 ~", &objects, camerapos);
+            //submitcommand("spawn cube 1 ~", camerapos);
         }
         // reset scene
         if(keys[SDL_SCANCODE_R]) {
@@ -350,7 +447,7 @@ void handlekeys(SDL_Event event) {
         if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_RETURN) { // submit terminaltext
             if(terminaltext.size()>0) {
                 //cout<<terminaltext;
-                submitcommand(terminaltext, true, &objects, camerapos);
+                submitcommand(terminaltext, true, camerapos);
                 makenormals();
                 terminaltext = "";
             }
@@ -372,22 +469,22 @@ void handlekeys(SDL_Event event) {
         }
         // handle terminal navigation
         if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_UP) { // history scroll up
-            if(terminalhistory.size()>0&&historyindex<terminalhistory.size()) {
+            if(tinputhistory.size()>0&&historyindex<tinputhistory.size()) {
                 if(historyindex==0) {
-                    terminaltext = terminalhistory[terminalhistory.size()-1];
+                    terminaltext = tinputhistory[tinputhistory.size()-1];
                     historyindex++;
                 } else {
                     historyindex++;
-                    terminaltext = terminalhistory[terminalhistory.size()-historyindex];
+                    terminaltext = tinputhistory[tinputhistory.size()-historyindex];
                 }
-            } else if(terminalhistory.size()>0) {
+            } else if(tinputhistory.size()>0) {
                 // do nothing
             }
         }
         if(event.type==SDL_EVENT_KEY_UP && event.key.key==SDLK_DOWN) { // history scroll down
-            if(terminalhistory.size()>0&&historyindex>1) {
+            if(tinputhistory.size()>0&&historyindex>1) {
                 historyindex--;
-                terminaltext = terminalhistory[terminalhistory.size()-historyindex];
+                terminaltext = tinputhistory[tinputhistory.size()-historyindex];
             } else if(historyindex==1) {
                 historyindex=0;
                 terminaltext="";
@@ -631,8 +728,8 @@ void update(double deltatime) {
                                     .y=objects[n].v.y-rrn.y*vni+rrn.y*vnf,
                                     .z=objects[n].v.z-rrn.z*vni+rrn.z*vnf
                                 };
-                                objects[n].omega.x*=1.5; objects[n].omega.y*=1.5; objects[n].omega.z*=1.5;
-                                objects[i].omega.x*=1.5; objects[i].omega.y*=1.5; objects[i].omega.z*=1.5;
+                                //objects[n].omega.x*=1.5; objects[n].omega.y*=1.5; objects[n].omega.z*=1.5;
+                                //objects[i].omega.x*=1.5; objects[i].omega.y*=1.5; objects[i].omega.z*=1.5;
                             } else if(!objects[n].moveable && objects[i].moveable) {
                                 //cout<<"wall collision ";
                                 double vii = objects[i].v.x*rrn.x+objects[i].v.y*rrn.y+objects[i].v.z*rrn.z;
@@ -691,13 +788,107 @@ void render(double deltatime) {
     SDL_RenderClear(renderer);
     
     vector<SDLTriangle> finalsdltriangles;
+    for(int n = 0; n < terrain.edges.size(); n++) { // for terrain mesh
+        // boundingr clipping
+        bool clipped = false;
+        vec3 rmidd = rotatepquat(terrain.midd[n], terrain.orientation);
+        rmidd = {
+            .x=terrain.pos.x+rmidd.x-camerapos.x,
+            .y=terrain.pos.y+rmidd.y-camerapos.y,
+            .z=terrain.pos.z+rmidd.z-camerapos.z
+        };
+        rmidd = rotatepquat(rmidd, cameraorientation);
+        for(int i = 0; i < 4; i++) {
+            double d = signedd(rmidd, viewn[i]);
+            if(d-terrain.tboundingr[n]<0) {
+                clipped = true;
+                break;
+            }
+        }
+        if(!clipped) {
+            // back-face-culling
+            vec3 rnorm = rotatepquat(terrain.normalv[n], terrain.orientation);
+            vec3 relnorm = rotatepquat(rnorm, cameraorientation);
+            double relnormprod = relnorm.x*(rmidd.x)+relnorm.y*(rmidd.y)+relnorm.z*(rmidd.z);
+            bool discard = false;
+            if(relnormprod>=0&&renderfaces) {
+                discard = true;
+            }
+            if(!discard) {
+                vector<vector<vec3>> triangles;
+                vector<vec3> newface;
+                // translate from 2d vertex pointer array(face x vertex pointer) to 2d vector array of triangle vertices(triangle x vertex)
+                for(int i = 0; i < terrain.edges[n].size(); i++) { // for vertex pointer
+                    vec3 p = terrain.vertices[terrain.edges[n][i]];
+                    // transform from geometry
+                    p = rotatepquat(p, terrain.orientation);
+                    p.x+=terrain.pos.x-camerapos.x;p.y+=terrain.pos.y-camerapos.y;p.z+=terrain.pos.z-camerapos.z;
+                    p = rotatepquat(p, cameraorientation);
+                    newface.emplace_back(p);
+                }
+                triangles.emplace_back(newface);
+                // clip face
+                for(int i = 0; i < 4; i++) { // for every plane
+                    if(!triangles.empty() && !triangles[0].empty()) {
+                        triangles = cliptrianglesagaisntplane(triangles, viewn[i]);
+                    }
+                }
+                // pass face by color and projected points
+                for(int i = 0; i < triangles.size(); i++) { // for every clipped triangle
+                    SDL_FPoint points[triangles[i].size()];
+                    // project from Point3 to SDL_FPoint
+                    vector<SDL_FPoint> sdlpoints;
+                    for(int j = 0; j < triangles[i].size(); j++) { // for every clipped point
+                        vec3 projp = project(triangles[i][j]);
+                        points[j] = {.x = projp.x, .y= projp.y};
+                        sdlpoints.push_back(points[j]);
+                    }
+                    float cf = 1.0f;
+                    if(flatshading) { // flatshading
+                        float af = 0;
+                        cf =acos(rnorm.x*lightv.x+rnorm.y*lightv.y+rnorm.z*lightv.z)/pi;
+                        //cf-=fmod(cf, 1);
+                    }
+                    SDLTriangle t = {
+                        .z = rmidd.z,
+                        .points = sdlpoints,
+                        .color = {cf*0,cf*1,cf*0,255}
+                    };
+                    finalsdltriangles.push_back(t);
+                }
+            }
+            // render normals
+            vec3 wmidd = rotatepquat(terrain.midd[n], terrain.orientation);
+            wmidd.x+=terrain.pos.x; wmidd.y+=terrain.pos.y; wmidd.z+=terrain.pos.z;
+            vec3 projmidd = fproject(terrain, terrain.midd[n], camerapos, cameraorientation);
+            vec3 normalend = {
+                .x = wmidd.x+rnorm.x,
+                .y = wmidd.y+rnorm.y,
+                .z = wmidd.z+rnorm.z
+            };
+            vec3 projnorm = fproject(terrain, normalend, camerapos, cameraorientation);
+            if(rendernorm) {
+                SDL_SetRenderDrawColor(renderer, 255, 0, 255, 255);
+                SDL_RenderLine(renderer, projmidd.x, projmidd.y, projnorm.x, projnorm.y);
+            }
+            if(drawmidd) {
+                SDL_FRect middrect = {
+                    .x = projmidd.x,
+                    .y = projmidd.y,
+                    .w = dvsize/projmidd.z,
+                    .h = dvsize/projmidd.z
+                };
+                SDL_RenderFillRect(renderer, &middrect);
+            }
+        }
+    }
     vector<vec3> rnorms;
     // discard objects; clip and back-face-cull triangles
     for(int n = 0; n < objects.size(); n++) { // for every object
         Object object = objects[n];
         bool objclipped = false;
         for(int i = 0; i < 4; i++) {
-            if(!checkagaisntplane(object, camerapos, viewn[i], cameraorientation)) {
+            if(!checkobjagaisntplane(object, camerapos, viewn[i], cameraorientation)) {
                 objclipped = true;
             }
         }
@@ -736,7 +927,7 @@ void render(double deltatime) {
                     // clip face
                     for(int j = 0; j < 4; j++) { // for every plane
                         if(!triangles.empty() && !triangles[0].empty()) {
-                            triangles = cliptriangle(triangles[0], viewn[j]);
+                            triangles = cliptrianglesagaisntplane(triangles, viewn[j]);
                         }
                     }
                     // pass face by color and projected points
@@ -791,7 +982,7 @@ void render(double deltatime) {
     // sort triangles
     //finalsdltriangles = depthsort(finalsdltriangles);
     // render clipped sdl triangles
-    for(int n = 0; n < finalsdltriangles.size(); n++) {
+    for(int n = 0; n < finalsdltriangles.size(); n++) { // render finalsdltriangles
         if(renderfaces) {
             SDL_Vertex sdlvertices[finalsdltriangles[n].points.size()];
             for(int i = 0; i < finalsdltriangles[n].points.size(); i++) { // for every clipped point
@@ -831,6 +1022,12 @@ void render(double deltatime) {
 
     // terminal
     if(terminal) {
+        // terminal output
+        for(int n = 0; n < terminaloutput.size(); n++) {
+            int i = terminaloutput.size()-n;
+            SDL_SetRenderDrawColor(renderer, 255,0,255,255);
+            SDL_RenderDebugText(renderer, 0, HEIGHT-10*(i+2), (">"+terminaloutput[n]).c_str());
+        }
         // terminal tooltip
         terminaltooltip = getterminaltooltip(terminaltext);
         // render tooltip
@@ -852,17 +1049,38 @@ void render(double deltatime) {
             terminaldisplay.replace(((int)terminaldisplay.size())-1-terminalpos, 1, "_");
         }
         SDL_SetRenderDrawColor(renderer, 255,0,255,255);
-        SDL_RenderDebugText(renderer,0,HEIGHT-20,"terminal");
+        SDL_RenderDebugText(renderer,WIDTH/2,20,"terminal");
         SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-10,terminaldisplay.c_str());
+    } else if(!terminal) { 
+        // terminal output
+        float fadef = .7*deltatime;
+        for(int n = terminaloutput.size()-visout; n < terminaloutput.size(); n++) {
+            int i = terminaloutput.size()-n;
+            if(i==visout && terminaloutputfade<=1) {
+                SDL_SetRenderDrawColor(renderer, terminaloutputfade*255,terminaloutputfade*0,terminaloutputfade*255,255);
+            } else {
+                SDL_SetRenderDrawColor(renderer, 255,0,255,255);
+            }
+            SDL_RenderDebugText(renderer, 0, HEIGHT-10*(i+2), (">"+terminaloutput[n]).c_str());
+        }
+        if(terminaloutputfade-fadef>0) {
+            terminaloutputfade-=fadef;
+        } else {
+            terminaloutputfade = statof;
+            if(visout>=1) {
+                visout--;
+            }
+        }
     }
+    
 
     SDL_RenderPresent(renderer);
 }
 
 void loop1() {
-    submitcommand("clearscene", false, &objects, camerapos);
-    submitcommand("spawn cube 1 0 50 0", false, &objects, camerapos);
-    submitcommand("spawn cube 100 rand 1 1", false, &objects, camerapos);
+    submitcommand("clearscene", false, camerapos);
+    submitcommand("spawn cube 1 0 50 0", false, camerapos);
+    submitcommand("spawn cube 100 rand 1 1", false, camerapos);
 }
 
 double ltime2 = 0; double interval2 = 1;

@@ -28,7 +28,7 @@ void splitintocommandandargs(string input, string *command, vector<string> *args
 }
 
 vector<string> getterminaltooltip(string input) {
-    vector<string> commands = {"spawn", "genplane", "clear", "clearscene"};
+    vector<string> commands = {"spawn", "genplane", "clear", "clearscene", "clearterrain", "renderedges", "renderfaces", "drawv", "collision", "flatshading"};
     string command;
     vector<string> args;
     splitintocommandandargs(input, &command, &args);
@@ -87,7 +87,7 @@ void terminalmode(bool mode, SDL_Window *window, SDL_Renderer *renderer) {
     }
 }
 
-void submitcommand(string input, bool recordcommand, vector<Object>* objects, vec3 camerapos) {
+void submitcommand(string input, bool recordcommand, vec3 camerapos) {
     terminalpos = 0;
     // format
     string command; vector<string> args;
@@ -95,7 +95,7 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, ve
     // commands
     bool addtoh = true;
     if(command=="spawn") { // spawn [objname] [amount] [position] [size] [yanglev] // FIXME: update to quaternions
-        string objpath = args[0];
+        string objname = args[0];
         double yanglev = 0;
         if(args.size()>4) {
             yanglev=atof(args[4].c_str());
@@ -114,7 +114,7 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, ve
             amount = 1;
         }
         Object obj0;
-        readobj(objpath, &obj0, size);
+        readobj(objname, &obj0, size);
         string place = "0";
         if(args.size()>2) {
             place = args[2];
@@ -122,7 +122,7 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, ve
         if(place=="~") {
             for(int i = 0; i < amount; i++) {
                 obj0.pos = camerapos;
-                objects->push_back(obj0);
+                objects.push_back(obj0);
             }
         } else if(place=="rand") {
             srand(time(0));
@@ -133,21 +133,25 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, ve
                 double z = fmod(rand(), bz)-bz/2;
                 obj0.omega = {.x = 0, .y = yanglev, .z = 0};
                 obj0.pos = {.x=x, .y=y, .z=z};
-                objects->push_back(obj0);
+                objects.push_back(obj0);
             }
         } else {
             for(int i = 0; i < amount; i++) {
                 obj0.omega = {.x = 0, .y = yanglev, .z = 0};
                 obj0.pos = {.x=0, .y=0, .z=0};
-                objects->push_back(obj0);
+                objects.push_back(obj0);
             }
         }
         makenormals();
+        string apos = (amount>1)?"'s":"";
+        terminaloutput.push_back("spawned "+to_string(amount)+" "+objname+apos);
     } else if(command=="clearscene") {
-        objects->clear();
+        objects.clear();
+        terminaloutput.push_back("cleared scene");
     } else if(command=="clear") {
-        terminalhistory.clear();
+        tinputhistory.clear();
         historyindex = 0;
+        terminaloutput.clear();
         addtoh = false;
     } else if(command=="genplane") { // genplane [pos] [width] [height] [xang] [yang]
         Object obj;
@@ -170,33 +174,54 @@ void submitcommand(string input, bool recordcommand, vector<Object>* objects, ve
         }
         genplane(&obj, width, height, xang, yang);
         obj.pos = pos;
-        objects->push_back(obj);
+        objects.push_back(obj);
         makenormals();
+        terminaloutput.push_back("plane generated");
     } else if(command == "renderedges") {
         renderedges = !renderedges;
+        string st = (renderedges?"true":"false");
+        string out = "renderedges: "+st;
+        terminaloutput.push_back(out);
     } else if(command == "flatshading") {
         flatshading = !flatshading;
+        string st = (flatshading?"true":"false");
+        string out = "flatshading: "+st;
+        terminaloutput.push_back(out);
     } else if(command == "drawv") {
         drawv = !drawv;
+        string st = (drawv?"true":"false");
+        string out = "drawv: "+st;
+        terminaloutput.push_back(out);
     } else if(command == "renderfaces") {
         renderfaces = !renderfaces;
+        string st = (renderfaces?"true":"false");
+        string out = "renderfaces: "+st;
+        terminaloutput.push_back(out);
     } else if(command == "collision") {
         collisionenabled = !collisionenabled;
+        string st = (collisionenabled?"true":"false");
+        string out = "collision: "+st;
+        terminaloutput.push_back(out);
+    } else if(command == "clearterrain") {
+        terrain = {};
     } else { // discard
         addtoh = false;
     }
+    if(addtoh) {
+        visout++;
+    }
     // add to history
     if(addtoh&&recordcommand) {
-        if(terminalhistory.size()>0) {
-            if(terminalhistory[terminalhistory.size()-1]!=input) {
+        if(tinputhistory.size()>0) {
+            if(tinputhistory[tinputhistory.size()-1]!=input) {
                 //cout<<"add to history (not empty)\n";
-                terminalhistory.push_back(input);
+                tinputhistory.push_back(input);
             } else {
                 //cout<<"not added because input is equal to last command\n";
             }
-        } else if(terminalhistory.size()==0) {
+        } else if(tinputhistory.size()==0) {
             //cout<<"added to empty history\n";
-            terminalhistory.push_back(input);
+            tinputhistory.push_back(input);
         }
     }
     // set historyind to 0

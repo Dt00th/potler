@@ -166,7 +166,7 @@ bool checkboundingobjects(Object obj1, Object obj2) {
     return checkboundingobjects(obj1.pos, obj2.pos, obj1.boundingradius, obj2.boundingradius);
 }
 
-bool checkagaisntplane(Object object, vec3 camerapos, vec3 planenormal, vec4 cameraorientation) {
+bool checkobjagaisntplane(Object object, vec3 camerapos, vec3 planenormal, vec4 cameraorientation) {
     vec3 robjpos = {
         .x=object.pos.x-camerapos.x,
         .y=object.pos.y-camerapos.y,
@@ -282,6 +282,18 @@ vec3 fproject(Object obj, vec3 p, vec3 camerapos, vec4 cameraorientation) {
         .x = obj.pos.x+pselfrot.x-camerapos.x,
         .y = obj.pos.y+pselfrot.y-camerapos.y,
         .z = obj.pos.z+pselfrot.z-camerapos.z
+    };
+    vec3 protfromcamera = rotatepquat(preltocamera, cameraorientation);
+    vec3 projp = project(protfromcamera);
+    return projp;
+}
+
+vec3 fproject(Mesh mesh, vec3 p, vec3 camerapos, vec4 cameraorientation) {
+    vec3 pselfrot = rotatepquat(p, mesh.orientation);
+    vec3 preltocamera = {
+        .x = mesh.pos.x+pselfrot.x-camerapos.x,
+        .y = mesh.pos.y+pselfrot.y-camerapos.y,
+        .z = mesh.pos.z+pselfrot.z-camerapos.z
     };
     vec3 protfromcamera = rotatepquat(preltocamera, cameraorientation);
     vec3 projp = project(protfromcamera);
