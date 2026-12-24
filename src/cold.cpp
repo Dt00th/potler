@@ -142,9 +142,9 @@ double getdsatcheck(vector<vec3> vertices1, vector<vec3> vertices2, vec3 axis) {
     } else if(projvertices1[maxind1]>=projvertices2[minind2] && projvertices1[minind1]<=projvertices2[maxind2]) { // projobj2 is ahead
         return (projvertices2[minind2]-projvertices1[maxind1]);
     } else if(projvertices1[minind1]>=projvertices2[minind2] && projvertices1[minind1]<=projvertices2[maxind2] && projvertices1[maxind1]<=projvertices2[maxind2]) { // projobj1 is inside projobj2
-        return (projvertices1[minind1]-projvertices2[maxind2]);
+        return (projvertices1[minind1]-projvertices2[minind2]);
     } else if(projvertices2[minind2]>=projvertices1[minind1] && projvertices2[minind2]<=projvertices1[maxind1] && projvertices2[maxind2]<=projvertices1[maxind1]) { // projobj2 is inside projobj1
-        return (projvertices2[minind2]-projvertices1[maxind1]);
+        return (projvertices2[minind2]-projvertices1[minind1]);
     } else {
         return NULL;
     }

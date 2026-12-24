@@ -33,6 +33,7 @@ void startwindow() {
     ltime = chrono::duration_cast<chrono::nanoseconds>(chrono::steady_clock::now().time_since_epoch()).count();
     while (running) {
         while (SDL_PollEvent(&event)) {
+            mouse = SDL_GetMouseState(&mousex, &mousey);
             if (event.type == SDL_EVENT_QUIT) {
                 running = false;
             }

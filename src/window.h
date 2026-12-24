@@ -9,8 +9,10 @@ inline const double FPS = 1000;
 // SDL
 inline SDL_Window *window = NULL;
 inline SDL_Renderer *renderer = NULL;
-// keys
+// keys & mouse
+inline float mousex, mousey;
 inline const bool *keys = SDL_GetKeyboardState(NULL);
+inline SDL_MouseButtonFlags mouse = SDL_GetMouseState(&mousex, &mousey);
 //
 inline bool paused = false;
 inline bool running = false;

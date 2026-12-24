@@ -7,6 +7,7 @@
 #include <ctime>
 #include <numbers>
 #include <chrono>
+#include <algorithm>
 #include "engine.h"
 #include "math_utils.h"
 #include "main.h"
@@ -150,16 +151,17 @@ void addobj(string objname) {
 void loaddefaultscene() {
     Object obj0;
     readobj("cube",&obj0, 1);
-    obj0.pos = {0,0,0};
+    obj0.pos = {0,0,-2};
     obj0.gravity = false;
     vec3 axis = {.x=0,.y=hpi,.z=0};
-    obj0.omega = rotate(axis, 0, 0);
+    //obj0.omega = rotate(axis, 0, 0);
     Object obj1;
     readobj("cube",&obj1, 1);
     obj1.pos = {0,0,2};
     obj1.gravity = false;
     
-    obj0.gravity = true;
+    obj0.pos = {0,0,0};
+    //obj0.gravity = true;
 
     objects.push_back(obj0);
     //objects.push_back(obj1);
@@ -240,13 +242,6 @@ void loadcoltestscene() {
     objects.push_back(wall3);
 }
 
-void loadcliptestscene() {
-    Object obj1;
-    genplane(&obj1, 10, 10, 0, 0);
-    objects.push_back(obj1);
-    //addt();
-}
-
 void updatescreen() {
     SDL_GetWindowSizeInPixels(window, &WIDTH, &HEIGHT);
     double la = WIDTH/2*scale; double lb = HEIGHT/2*scale;
@@ -275,6 +270,38 @@ void updatescreen() {
         .y=-cosb,
         .z=sinb
     };
+}
+
+void genpit(double width, double height, double hv, double wres, double hres) {
+    Mesh mesh;
+    mesh.pos = {.x=0, .y=-5, .z=0};
+    vec3 axis = {.x = 0, .y = 0, .z=0};
+    mesh.orientation = rotateq(mesh.orientation, axis, 1);
+    // vertices
+    for(int n = 0; n < hres; n++) {
+        double z = (n+.5)*height/hres-height/2;
+        for(int i = 0; i < wres; i++) {
+            double x = (i+.5)*width/wres-width/2;
+            int scf = 1e4;
+            double r = (z)*(z)+(x)*(x);
+            double ampl = r*hv/2e3;
+            double y = ampl+fmod(rand(), hv*scf)/scf-hv/2;
+            vec3 p = {.x = x, .y = y, .z = z};
+            mesh.vertices.push_back(p);
+        }
+    }
+    // edges
+    for(int n = 0; n < wres-1; n++) {
+        for(int i = 0; i < hres-1; i++) {
+            vector<int> edge;
+            edge = {(n+1)+hres*i, n+hres*i, ((n+1)+hres*(i+1))};
+            mesh.edges.push_back(edge);
+            vector<int> edge2;
+            edge2 = {(n+1)+hres*(i+1), n+hres*i, n+hres*(i+1)};
+            mesh.edges.push_back(edge2);
+        }
+    }
+    terrain = mesh;
 }
 
 void genvalley(double width, double height, double hv, double wres, double hres) {
@@ -338,28 +365,37 @@ void genterrain(double width, double height, double hv, double wres, double hres
     terrain = mesh;
 }
 
+// prepare terrain
+void loadterrain() {
+    terrain = {};
+    genpit(120, 120, 35, 10, 10);
+    makenormals();
+}
 // prepare scene
 void loadscene() {
-    terrain = {};
-    genvalley(120, 120, 5, 10, 10);
-
     objects = {};
     loaddefaultscene();
-    //loadcliptestscene();
     //loadcoltestscene();
     //loadrendertestscene();
 
     makenormals();
+}
+// prepare world
+void loadworld() {
+    loadterrain();
+    loadscene();
 }
 
 void start() {
     updatescreen();
     camerapos = {.x=0,.y=0,.z=-3};
     cameraorientation = {.x = 0, .y = 0, .z = 0, .w = 1};
-    loadscene();
+    loadworld();
 }
 
 vec3 lastgrabpos;
+vec4 lastgraborient;
+int grabobjind = -1;
 void handlemov(double deltatime) {
     if(terminal) { // terminal is open
         
@@ -406,13 +442,35 @@ void handlemov(double deltatime) {
         }
         // reset scene
         if(keys[SDL_SCANCODE_R]) {
-            loadscene();
+            loadworld();
         }
         // object dragging
-        int grabobjind = 0;
-        if(keys[SDL_SCANCODE_C]) {
+        if((mouse&SDL_BUTTON_LMASK)&&grabobjind>=0) {
             if(keys[SDL_SCANCODE_E]) {
-                objects[grabobjind].orientation = invq(cameraorientation);
+                objects[grabobjind].orientation = invq(cameraorientation); // unit
+                vec4 invlgo = invq(lastgraborient); // unit
+                vec4 deltaq = multq(objects[grabobjind].orientation, invlgo);
+                double deltaqlen = sqrt(deltaq.w*deltaq.w+deltaq.x*deltaq.x+deltaq.y*deltaq.y+deltaq.z*deltaq.z);
+                deltaq.w/=deltaqlen; deltaq.x/=deltaqlen; deltaq.y/=deltaqlen; deltaq.z/=deltaqlen;
+                double roundw = clamp<double>(deltaq.w, -1, 1);
+                double angle = (acos(roundw))*2;
+                double omegalen = angle/deltatime;
+                
+                if(sin(angle)==0) {
+                    objects[grabobjind].omega = {
+                        .x = 0,
+                        .y = 0,
+                        .z = 0
+                    };
+                } else {
+                    objects[grabobjind].omega = {
+                        .x = omegalen*deltaq.x/sin(angle/2),
+                        .y = omegalen*deltaq.y/sin(angle/2),
+                        .z = omegalen*deltaq.z/sin(angle/2)
+                    };
+                }
+                cout<<"omega.x: "<<objects[grabobjind].omega.x<<", omega.y: "<<objects[grabobjind].omega.y<<", omega.z: "<<objects[grabobjind].omega.z<<";\n";
+                lastgraborient = objects[grabobjind].orientation;
             }
             vec3 relp = {.x=0, .y=0, .z=5};
             vec3 pf = relp;
@@ -548,8 +606,72 @@ void handlekeys(SDL_Event event) {
             terminalmode(false, window, renderer);
         }
     } else if(!terminal) { // terminal closed
+        // object grabbing
+        if(!paused && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button == SDL_BUTTON_LEFT) {
+            if(grabobjind==-1) {
+                double stepd = .3;
+                double grabrange = 60;
+                double grabres = grabrange/stepd;
+                for(int n = 0; n < grabres; n++) {
+                    double cz = n/grabres*grabrange;
+
+                    vec3 cp = {.x = 0, .y = 0, .z = cz};
+                    vec3 wp = rotatepinvq(cp, cameraorientation);
+                    wp.x+=camerapos.x; wp.y+=camerapos.y; wp.z=camerapos.z;
+                    vector<vec3> points;
+                    points.push_back(wp);
+                    vec3 axis = rotatepquat(cp, cameraorientation);
+
+                    bool caught = true;
+                    for(int i = 0; i < objects.size(); i++) {
+                        vector<vec3> predictpoints;
+                        for(int j = 0; j < objects[i].vertices.size(); j++) {
+                            vec3 p = {
+                                .x = objects[i].pos.x+objects[i].vertices[j].x,
+                                .y = objects[i].pos.y+objects[i].vertices[j].y,
+                                .z = objects[i].pos.z+objects[i].vertices[j].z
+                            };
+                            predictpoints.push_back(p);
+                        }
+                        bool sataxis = satcheck(points, predictpoints, axis);
+                        double distance = 1e6;
+                        double axisd = abs(getdsatcheck(points, predictpoints, axis));
+                        //if(sataxis) {
+                        //    caught = false;
+                        //} else {
+                        //    cout<<axisd<<", ";
+                        //    if(distance>=axisd) {
+                        //        distance = axisd;
+                        //        grabobjind = i;
+                        //    }
+                        //}
+                        for(int j = 0; j < objects[i].edges.size(); j++) {
+                            vec3 rnorm = rotatepquat(objects[i].normalv[j], objects[i].orientation);
+                            bool sat = satcheck(points, predictpoints, rnorm);
+                            if(sat) {
+                                caught = false;
+                            } else {
+                                double d = abs(getdsatcheck(points, predictpoints, rnorm));
+                                if(distance>=d) {
+                                    distance = d;
+                                    grabobjind = i;
+                                }
+                            }
+                        }
+                    }
+                    if(caught) {
+                        lastgrabpos = objects[grabobjind].pos;
+                        lastgraborient = objects[grabobjind].orientation;
+                        break;
+                    }
+                }
+            } else {
+            }
+        } else if(event.type == SDL_EVENT_MOUSE_BUTTON_UP && event.button.button == SDL_BUTTON_LEFT) {
+            grabobjind = -1;
+        }
         // mouse camera control
-        if(event.type == SDL_EVENT_MOUSE_MOTION) {
+        if(event.type == SDL_EVENT_MOUSE_MOTION) { // camera orientation control
             vec3 upaxis = {.x = 0, .y = 1, .z = 0};
             vec3 faxis = {.x = 0, .y = 0, .z = 1};
             vec3 pitchaxis = {.x = 1, .y = 0, .z = 0};
@@ -573,7 +695,7 @@ void handlekeys(SDL_Event event) {
             
             cameraorientation = rotateq(cameraorientation, wpitchaxis, 1);
         }
-        if(event.type == SDL_EVENT_MOUSE_WHEEL) { // speed control
+        if(event.type == SDL_EVENT_MOUSE_WHEEL) { // camera speed control
             if(cameraspeed*(1+event.wheel.y*wmf)>1) {
                 cameraspeed*=(1+event.wheel.y*wmf);
             }
@@ -794,7 +916,7 @@ void update(double deltatime) {
                     .y = terrain.vertices[terrain.edges[i][j]].y+terrain.pos.y,
                     .z = terrain.vertices[terrain.edges[i][j]].z+terrain.pos.z
                 };
-                terrainface.push_back(wp);
+                terrainface.emplace_back(wp);
             }
             bool bcheck = checkboundingobjects(predictposn, wmidd, objects[n].boundingradius, terrain.tboundingr[i]);
             if(bcheck) {
@@ -885,13 +1007,13 @@ void render(double deltatime) {
             .z=terrain.pos.z+rmidd.z-camerapos.z
         };
         rmidd = rotatepquat(rmidd, cameraorientation);
-        //for(int i = 0; i < 4; i++) {
-        //    double d = signedd(rmidd, viewn[i]);
-        //    if(d-terrain.tboundingr[n]<0) {
-        //        clipped = true;
-        //        break;
-        //    }
-        //}
+        for(int i = 0; i < 4; i++) {
+            double d = signedd(rmidd, viewn[i]);
+            if(d+terrain.tboundingr[n]<0) {
+                clipped = true;
+                break;
+            }
+        }
         if(!clipped) {
             // back-face-culling
             vec3 rnorm = rotatepquat(terrain.normalv[n], terrain.orientation);
@@ -1043,28 +1165,6 @@ void render(double deltatime) {
                 }
             }
         }
-        // drawv
-        if(drawv) {
-            for(int i = 0; i < object.vertices.size(); i++) {
-                vec3 rotv = rotatepquat(object.vertices[i], object.orientation);
-                vec3 rv = {
-                    .x = rotv.x+object.pos.x-camerapos.x,
-                    .y = rotv.y+object.pos.y-camerapos.y,
-                    .z = rotv.z+object.pos.z-camerapos.z
-                };
-                vec3 projp = project(rotatepquat(rv, cameraorientation));
-                if(projp.z>0) {
-                    SDL_FRect rect = {
-                        .x= projp.x-dvsize/2/projp.z,
-                        .y= projp.y-dvsize/2/projp.z,
-                        .w=dvsize/projp.z,
-                        .h=dvsize/projp.z
-                    };
-                    SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
-                    SDL_RenderFillRect(renderer, &rect);
-                }
-            }
-        }
     }
     // sort triangles
     //finalsdltriangles = depthsort(finalsdltriangles);
@@ -1088,6 +1188,57 @@ void render(double deltatime) {
         }
     }
     
+    // debug obj render
+    for(int n = 0; n < objects.size(); n++) {
+        // drawv
+        if(drawv) {
+            for(int i = 0; i < objects[n].vertices.size(); i++) {
+                vec3 rotv = rotatepquat(objects[n].vertices[i], objects[n].orientation);
+                vec3 rv = {
+                    .x = rotv.x+objects[n].pos.x-camerapos.x,
+                    .y = rotv.y+objects[n].pos.y-camerapos.y,
+                    .z = rotv.z+objects[n].pos.z-camerapos.z
+                };
+                vec3 projp = project(rotatepquat(rv, cameraorientation));
+                if(projp.z>0) {
+                    SDL_FRect rect = {
+                        .x= projp.x-dvsize/2/projp.z,
+                        .y= projp.y-dvsize/2/projp.z,
+                        .w=dvsize/projp.z,
+                        .h=dvsize/projp.z
+                    };
+                    SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
+                    SDL_RenderFillRect(renderer, &rect);
+                }
+            }
+        }
+        // render omega
+        vec3 omegaend = {
+            .x = objects[n].pos.x+objects[n].omega.x,
+            .y = objects[n].pos.y+objects[n].omega.y,
+            .z = objects[n].pos.z+objects[n].omega.z
+        };
+        vec3 projc = projectfromc(objects[n].pos, camerapos, cameraorientation);
+        vec3 projomegaend = projectfromc(omegaend, camerapos, cameraorientation);
+        SDL_SetRenderDrawColor(renderer, 255, 0, 100, 255);
+        if(projc.z>=0&&projomegaend.z>=0) {
+            SDL_RenderLine(renderer, projc.x, projc.y, projomegaend.x, projomegaend.y);
+        }
+        // render orientation
+        vec3 nor = {.x = 0, .y = 0, .z = 1};
+        nor = rotatepquat(nor, objects[n].orientation);
+        vec3 objnor = {
+            .x = objects[n].pos.x+nor.x,
+            .y = objects[n].pos.y+nor.y,
+            .z = objects[n].pos.z+nor.z
+        };
+        vec3 projor = projectfromc(objnor, camerapos, cameraorientation);
+        SDL_SetRenderDrawColor(renderer, 0, 0, 255, 255);
+        if(projc.z>=0&&projor.z>=0) {
+            SDL_RenderLine(renderer, projc.x, projc.y, projor.x, projor.y);
+        }
+    }
+
     // objects.size()
     SDL_SetRenderDrawColor(renderer,0,0,255,255);
     SDL_RenderDebugText(renderer,WIDTH-10*(to_string(objects.size()).size()),10,(to_string(objects.size())).c_str());
@@ -1102,14 +1253,26 @@ void render(double deltatime) {
 
     // debug
     SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
-    for(int n = 0; n < fmod(2, objects.size()); n++) {
+    for(int n = 0; n < objects.size(); n++) {
         double v = sqrt(objects[n].v.x*objects[n].v.x+objects[n].v.y*objects[n].v.y+objects[n].v.z*objects[n].v.z);
-        SDL_RenderDebugText(renderer,0,10*(n+2),(to_string(v)).c_str());
+        double omegalen = sqrt(objects[n].omega.x*objects[n].omega.x+objects[n].omega.y*objects[n].omega.y+objects[n].omega.z*objects[n].omega.z);
+        SDL_RenderDebugText(renderer,0,10*(n+2),("obj"+to_string(n)+"- v: "+to_string(v)+", angular-velocity: "+to_string(omegalen)).c_str());
     }
+    SDL_RenderDebugText(renderer, 160, 10, to_string(grabobjind).c_str());
+
+    // hud
+    double chw = 5;
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    SDL_FRect ch = {
+        .x = WIDTH/2-chw/2, .y = HEIGHT/2-chw/2, .w = chw, .h = chw
+    };
+    SDL_RenderFillRect(renderer, &ch);
 
     // terminal
     if(terminal) {
+        SDL_SetRenderDrawColor(renderer, 255,0,255,255);
         // terminal output
+        terminaloutputfade = statof;
         for(int n = 0; n < terminaloutput.size(); n++) {
             int i = terminaloutput.size()-n;
             SDL_SetRenderDrawColor(renderer, 255,0,255,255);
@@ -1139,6 +1302,7 @@ void render(double deltatime) {
         SDL_RenderDebugText(renderer,WIDTH/2,20,"terminal");
         SDL_RenderDebugText(renderer,WIDTH/2,HEIGHT-10,terminaldisplay.c_str());
     } else if(!terminal) { 
+        SDL_SetRenderDrawColor(renderer, 255,0,255,255);
         // terminal output
         float fadef = .7*deltatime;
         for(int n = terminaloutput.size()-visout; n < terminaloutput.size(); n++) {

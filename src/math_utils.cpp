@@ -90,9 +90,9 @@ vector<vector<vec3>> cliptriangle(vector<vec3> p, vec3 planenormal) {
     for(int n = 0; n < 3; n++) {
         d[n] = signedd(p[n], planenormal);
         if(d[n]>=0) {
-            din.push_back(n);
+            din.emplace_back(n);
         } else {
-            dout.push_back(n);
+            dout.emplace_back(n);
         }
     }
     if(dout.size()==0) { // all are in
@@ -274,6 +274,27 @@ vec4 rotateq(vec4 q, vec3 axis, double deltatime) {
         .w = q1.w*q2.w - q1.x*q2.x - q1.y*q2.y - q1.z*q2.z
     };
     return qf;
+}
+
+vec4 multq(vec4 q0, vec4 q1) {
+    vec4 qf = {
+        .x = q0.w*q1.x+q0.x*q1.w+q0.y*q1.z-q0.z*q1.y,
+        .y = q0.w*q1.y-q0.x*q1.z+q0.y*q1.w+q0.z*q1.x,
+        .z = q0.w*q1.z+q0.x*q1.y-q0.y*q1.x+q0.z*q1.w,
+        .w = q0.w*q1.w-q0.x*q1.x-q0.y*q1.y-q0.z*q1.z
+    };
+    return qf;
+}
+
+vec3 projectfromc(vec3 p, vec3 camerapos, vec4 cameraorientation) {
+    vec3 pf = {
+        .x = p.x-camerapos.x,
+        .y = p.y-camerapos.y,
+        .z = p.z-camerapos.z
+    };
+    pf = rotatepquat(pf, cameraorientation);
+    pf = project(pf);
+    return pf;
 }
 
 vec3 fproject(Object obj, vec3 p, vec3 camerapos, vec4 cameraorientation) {

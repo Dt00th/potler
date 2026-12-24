@@ -70,8 +70,10 @@ vector<SDLTriangle> depthsort(vector<SDLTriangle> triangles);
 
 vec3 fproject(Object obj, vec3 p, vec3 camerapos, vec4 cameraorientation);
 vec3 fproject(Mesh mesh, vec3 p, vec3 camerapos, vec4 cameraorientation);
+vec3 projectfromc(vec3 p, vec3 camerapos, vec4 cameraorientation);
 
 // quaternions
+vec4 multq(vec4 q0, vec4 q1);
 vec3 rotatepquat(vec3 p, vec4 q);
 vec4 rotateq(vec4 q, vec3 axis, double deltatime);
 vec3 rotatepinvq(vec3 p, vec4 q);
